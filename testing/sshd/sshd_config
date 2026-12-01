@@ -1,0 +1,15 @@
+PasswordAuthentication yes
+KbdInteractiveAuthentication yes
+PubkeyAuthentication yes
+UsePAM yes
+TrustedUserCAKeys /etc/ssh/sshrr_ca.pub
+AcceptEnv LANG LC_*
+# The integration tests open a dozen connections at once; the default (10) drops some.
+MaxStartups 100
+
+Match User keyuser,certuser
+    AuthenticationMethods publickey
+Match User twofa
+    AuthenticationMethods publickey,password
+Match User kionly
+    AuthenticationMethods keyboard-interactive

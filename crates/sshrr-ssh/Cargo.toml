@@ -1,0 +1,22 @@
+[package]
+name = "sshrr-ssh"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+russh.workspace = true
+tokio.workspace = true
+thiserror.workspace = true
+log.workspace = true
+
+[dev-dependencies]
+tokio = { workspace = true }
+
+[[test]]
+name = "it"
+path = "tests/it/main.rs"
