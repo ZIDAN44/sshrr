@@ -1,0 +1,32 @@
+[package]
+name = "sshrr-ui"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+sshrr-core.workspace = true
+sshrr-ssh.workspace = true
+sshrr-term.workspace = true
+egui.workspace = true
+eframe.workspace = true
+rfd.workspace = true
+tokio.workspace = true
+uuid.workspace = true
+log.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+# Same parser and version egui uses: system fonts are validated before egui sees them.
+skrifa = { version = "0.44", default-features = false, features = ["std"] }
+
+[dev-dependencies]
+egui_kittest = { version = "0.37", features = ["eframe", "wgpu", "snapshot"] }
+sshrr-core.workspace = true
+
+[[test]]
+name = "it"
+path = "tests/it/main.rs"
