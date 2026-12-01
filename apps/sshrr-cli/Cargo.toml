@@ -1,0 +1,17 @@
+[package]
+name = "sshrr-cli"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+sshrr-core.workspace = true
+sshrr-ssh.workspace = true
+tokio.workspace = true
+anyhow.workspace = true
+env_logger.workspace = true
+log.workspace = true
