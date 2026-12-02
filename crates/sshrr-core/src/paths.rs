@@ -29,6 +29,18 @@ pub fn config_dir() -> PathBuf {
     directories::ProjectDirs::from("dev", "sshrr", "sshrr").map(|d| d.config_dir().to_path_buf()).unwrap_or_else(|| PathBuf::from(".sshrr"))
 }
 
+/// Where downloaded updates wait to be installed: a cache folder, not the (on Windows, roaming)
+/// config folder. Under the config folder when that was moved ([`set_config_dir`],
+/// [`CONFIG_DIR_ENV`]), so tests and portable use stay in one place.
+///
+/// `%LOCALAPPDATA%\sshrr\sshrr\cache\updates` on Windows, `~/Library/Caches/dev.sshrr.sshrr/updates`
+/// on macOS, `$XDG_CACHE_HOME/sshrr/updates` on Linux.
+pub fn updates_dir() -> PathBuf {
+    let moved = OVERRIDE.get().is_some() || std::env::var_os(CONFIG_DIR_ENV).is_some_and(|d| !d.is_empty());
+    let cache = if moved { None } else { directories::ProjectDirs::from("dev", "sshrr", "sshrr").map(|d| d.cache_dir().to_path_buf()) };
+    cache.unwrap_or_else(|| config_dir().join("cache")).join("updates")
+}
+
 /// The vault file.
 pub fn vault_file() -> PathBuf {
     config_dir().join("vault.json")
