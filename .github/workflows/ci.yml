@@ -92,7 +92,7 @@ jobs:
           SSHRR_TEST_SSHD: 127.0.0.1:2222
           SSHRR_TEST_KEYS: target/test-sshd
 
-  # Licences (AGENTS.md rule 19), advisories, and dependency sources: see deny.toml.
+  # Licences (AGENTS.md rule 20), advisories, and dependency sources: see deny.toml.
   deny:
     name: cargo-deny
     timeout-minutes: 15
