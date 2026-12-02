@@ -1,7 +1,7 @@
 # Build and package sshrr for Windows:
 #
 #   $Dist\sshrr-<version>-windows-<arch>.msi   per-user installer (see sshrr.wxs)
-#   $Dist\sshrr-<version>-windows-<arch>.zip   portable: sshrr.exe, sshrr-cli.exe, readme, licences
+#   $Dist\sshrr-<version>-windows-<arch>.zip   portable: sshrr.exe, sshrr-cli.exe, portable.txt, readme, licences
 #
 # Usage: ./packaging/windows/package.ps1 [-Arch x64|arm64] [-SkipBuild] [-SkipMsi]
 #
@@ -114,6 +114,10 @@ if (-not $SkipMsi) {
 }
 
 # ---- portable zip -------------------------------------------------------------------------------
+# portable.txt marks an unpacked zip, which sshrr updates by unpacking the next zip over it; a copy
+# the MSI installed is updated by the next MSI (crates/sshrr-update/src/kind.rs).
+Set-Content -LiteralPath (Join-Path $Stage 'portable.txt') -Encoding ascii `
+    -Value 'This copy of sshrr was unpacked from the zip. sshrr updates it by unpacking the next release''s zip here.'
 $Zip = Join-Path $Dist "$BaseName.zip"
 if (Test-Path $Zip) { Remove-Item -Force $Zip }
 Compress-Archive -Path $Stage -DestinationPath $Zip -CompressionLevel Optimal
