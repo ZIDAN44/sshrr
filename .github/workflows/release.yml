@@ -186,9 +186,47 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+  # Repackages the Linux tarballs; no Rust build.
+  arch:
+    name: Arch Linux ${{ matrix.arch }}
+    needs: [version, linux]
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [x86_64, aarch64, riscv64]
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Harden runner
+        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        with:
+          egress-policy: audit
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-linux-${{ matrix.arch }}
+          path: dist/linux
+      - name: Package with makepkg (archlinux:base-devel)
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+          ARCH: ${{ matrix.arch }}
+        run: |
+          mkdir -p dist/release
+          chmod 777 dist/release
+          # makepkg refuses to run as root, so a builder user runs it inside the container.
+          docker run --rm -v "$PWD:/src:ro" -v "$PWD/dist/release:/out" -e DIST=/out             -e TARBALL="/src/dist/linux/sshrr-$VERSION-linux-$ARCH.tar.gz"             archlinux:base-devel@sha256:25f10772416c8021a1a6bbdc2598c76b71645cc405335b52c02d13bdf37059a3             bash -c 'useradd -m builder && runuser -u builder -- env DIST="$DIST" bash /src/packaging/arch/package.sh "$TARBALL"'
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-arch-${{ matrix.arch }}
+          path: dist/release/*.pkg.tar.zst
+          if-no-files-found: error
+          retention-days: 7
+
   draft:
     name: Draft release
-    needs: [version, linux, windows, macos]
+    needs: [version, linux, windows, macos, arch]
     if: github.ref_type == 'tag' && !cancelled() && !contains(needs.*.result, 'failure')
     timeout-minutes: 15
     runs-on: ubuntu-24.04

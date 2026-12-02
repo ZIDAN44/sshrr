@@ -42,7 +42,7 @@ jobs:
         run: '"$RUNNER_TEMP/actionlint" -color'
       - name: shellcheck
         run: |
-          mapfile -t scripts < <(git ls-files '*.sh' packaging/linux/AppRun)
+          mapfile -t scripts < <(git ls-files '*.sh' packaging/linux/AppRun packaging/arch/PKGBUILD.in)
           shellcheck "${scripts[@]}"
       - name: PowerShell scripts parse
         shell: pwsh

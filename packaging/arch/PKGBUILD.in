@@ -1,0 +1,42 @@
+# shellcheck shell=bash disable=SC2034,SC2154
+# Arch Linux package for sshrr, filled in by packaging/arch/package.sh from a release tarball
+# (sshrr-<version>-linux-<arch>.tar.gz, built by packaging/linux/package.sh): the same binaries
+# as the other Linux packages, not a rebuild.
+pkgname=sshrr
+pkgver=@PKGVER@
+pkgrel=@PKGREL@
+pkgdesc='SSH client with a host vault and a full terminal'
+arch=('@ARCH@')
+license=('MIT OR Apache-2.0')
+# The binaries link glibc and libgcc_s; windowing and the GPU are loaded at run time (dlopen).
+depends=(
+  'glibc'
+  'gcc-libs'
+  'libxkbcommon'
+  'libxkbcommon-x11'
+  'wayland'
+  'libx11'
+  'libxcb'
+  'libxcursor'
+  'libxi'
+  'hicolor-icon-theme'
+)
+optdepends=(
+  'vulkan-icd-loader: GPU rendering through Vulkan (otherwise OpenGL)'
+  'xdg-desktop-portal: file dialogs for importing keys'
+  'gnome-keyring: system keychain for saved passwords (or another Secret Service provider)'
+)
+# Already stripped by the release build; the binaries may be for another architecture than the
+# machine running makepkg.
+options=('!strip' '!debug')
+
+package() {
+  cd "$startdir/stage" || return 1
+  install -Dm755 bin/sshrr "$pkgdir/usr/bin/sshrr"
+  install -Dm755 bin/sshrr-cli "$pkgdir/usr/bin/sshrr-cli"
+  install -Dm644 share/applications/sshrr.desktop "$pkgdir/usr/share/applications/sshrr.desktop"
+  cp -R share/icons "$pkgdir/usr/share/"
+  install -Dm644 share/doc/sshrr/README.md "$pkgdir/usr/share/doc/sshrr/README.md"
+  install -Dm644 share/doc/sshrr/LICENSE-MIT "$pkgdir/usr/share/licenses/sshrr/LICENSE-MIT"
+  install -Dm644 share/doc/sshrr/LICENSE-APACHE "$pkgdir/usr/share/licenses/sshrr/LICENSE-APACHE"
+}
