@@ -4,6 +4,12 @@
 #![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
 
 fn main() -> eframe::Result {
+    // `--version` for packaging smoke tests and bug reports. (A Windows release build has no
+    // console, so there the Settings page shows the same line.)
+    if std::env::args().skip(1).any(|a| a == "--version" || a == "-V") {
+        println!("{}", sshrr_core::build_info::version_line("sshrr"));
+        return Ok(());
+    }
     env_logger::Builder::from_env(env_logger::Env::default().default_filter_or("warn")).init();
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()

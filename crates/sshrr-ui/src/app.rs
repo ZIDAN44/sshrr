@@ -575,6 +575,14 @@ impl SshrrApp {
                 Some(r) => widgets::status(ui, Status::Warning, &format!("System keychain unavailable: {r}. Secrets last until sshrr closes.")),
             }
         });
+        ui.add_space(12.0);
+        theme::card().show(ui, |ui| {
+            ui.set_width(width - 36.0);
+            widgets::card_heading(ui, "About");
+            let line = sshrr_core::build_info::version_line("sshrr");
+            ui.label(RichText::new(&line).font(egui::FontId::monospace(12.5)).color(TOKENS.text_secondary));
+            widgets::hint(ui, "Include this line when you report a problem.");
+        });
     }
 
     fn session_view(&mut self, ui: &mut Ui, tab_id: u64) {

@@ -26,6 +26,7 @@ const USAGE: &str = "usage:
   sshrr-cli remove <host>
   sshrr-cli exec <host> <command...>
   sshrr-cli known-hosts
+  sshrr-cli --version
 
 <host> is a saved host's label, address or id, or user@host[:port].
 Set SSHRR_CONFIG_DIR to use another vault directory.";
@@ -56,6 +57,10 @@ fn run(args: &[String]) -> Result<ExitCode> {
         "known-hosts" => {
             let path = sshrr_core::paths::known_hosts_file();
             print!("{}", std::fs::read_to_string(&path).unwrap_or_default());
+            Ok(ExitCode::SUCCESS)
+        }
+        "-V" | "--version" | "version" => {
+            println!("{}", sshrr_core::build_info::version_line("sshrr-cli"));
             Ok(ExitCode::SUCCESS)
         }
         "-h" | "--help" | "help" => {

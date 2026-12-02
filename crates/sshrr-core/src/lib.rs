@@ -4,6 +4,7 @@
 //! plain data saved as JSON in the user's config directory; passwords, passphrases and
 //! imported private keys live in the operating system's credential store (see [`secrets`]).
 
+pub mod build_info;
 pub mod model;
 pub mod paths;
 pub mod secrets;
