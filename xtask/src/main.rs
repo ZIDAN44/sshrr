@@ -3,6 +3,9 @@
 //! - `icons [--check]`: render the app icon (`sshrr_ui::app_icon_rgba`) into `assets/app-icon/`:
 //!   PNGs for Linux and macOS packaging and a multi-size `.ico` for Windows. `--check` fails if the
 //!   committed files differ from what the renderer draws now (CI runs it).
+//! - `installer-art <banner.bmp> <dialog.bmp>`: draw the Windows installer's top banner (493 × 58)
+//!   and Welcome/Finish side panel (493 × 312) from the app mark, as 24-bit BMPs for WiX
+//!   (`packaging/windows/package.ps1`).
 //! - `version`: print the workspace version (`[workspace.package] version`).
 
 use std::path::{Path, PathBuf};
@@ -18,11 +21,15 @@ fn main() -> Result<()> {
     let args: Vec<String> = std::env::args().skip(1).collect();
     match args.first().map(String::as_str) {
         Some("icons") => icons(args.iter().any(|a| a == "--check")),
+        Some("installer-art") => match (args.get(1), args.get(2)) {
+            (Some(banner), Some(dialog)) => installer_art(Path::new(banner), Path::new(dialog)),
+            _ => bail!("usage: cargo xtask installer-art <banner.bmp> <dialog.bmp>"),
+        },
         Some("version") => {
             println!("{}", env!("CARGO_PKG_VERSION"));
             Ok(())
         }
-        _ => bail!("usage: cargo xtask icons [--check] | cargo xtask version"),
+        _ => bail!("usage: cargo xtask icons [--check] | cargo xtask installer-art <banner.bmp> <dialog.bmp> | cargo xtask version"),
     }
 }
 
@@ -95,4 +102,95 @@ fn ico(entries: &[(u32, Vec<u8>)]) -> Vec<u8> {
         out.extend_from_slice(png);
     }
     out
+}
+
+/// An RGB canvas for the installer bitmaps.
+struct Canvas {
+    width: usize,
+    height: usize,
+    rgb: Vec<[u8; 3]>,
+}
+
+impl Canvas {
+    fn new(width: usize, height: usize, fill: [u8; 3]) -> Self {
+        Self { width, height, rgb: vec![fill; width * height] }
+    }
+
+    fn fill_rect(&mut self, x0: usize, y0: usize, w: usize, h: usize, color: [u8; 3]) {
+        for y in y0..(y0 + h).min(self.height) {
+            for x in x0..(x0 + w).min(self.width) {
+                self.rgb[y * self.width + x] = color;
+            }
+        }
+    }
+
+    /// Composite the app icon (straight alpha) with its top-left corner at (x0, y0).
+    fn draw_icon(&mut self, x0: usize, y0: usize, size: u32) {
+        let icon = sshrr_ui::app_icon_rgba(size);
+        let n = size as usize;
+        for y in 0..n {
+            for x in 0..n {
+                let (cx, cy) = (x0 + x, y0 + y);
+                if cx >= self.width || cy >= self.height {
+                    continue;
+                }
+                let i = (y * n + x) * 4;
+                let a = f32::from(icon[i + 3]) / 255.0;
+                let dst = &mut self.rgb[cy * self.width + cx];
+                for c in 0..3 {
+                    dst[c] = (f32::from(icon[i + c]) * a + f32::from(dst[c]) * (1.0 - a)).round() as u8;
+                }
+            }
+        }
+    }
+
+    /// A bottom-up, 24-bit BMP with rows padded to 4 bytes.
+    fn bmp(&self) -> Vec<u8> {
+        let row = (self.width * 3).div_ceil(4) * 4;
+        let data_len = u32::try_from(row * self.height).unwrap_or(u32::MAX);
+        let (w, h) = (u32::try_from(self.width).unwrap_or(0), u32::try_from(self.height).unwrap_or(0));
+        let mut out = Vec::with_capacity(54 + row * self.height);
+        out.extend_from_slice(b"BM");
+        out.extend_from_slice(&(54 + data_len).to_le_bytes());
+        out.extend_from_slice(&[0; 4]);
+        out.extend_from_slice(&54u32.to_le_bytes());
+        out.extend_from_slice(&40u32.to_le_bytes());
+        out.extend_from_slice(&w.to_le_bytes());
+        out.extend_from_slice(&h.to_le_bytes());
+        out.extend_from_slice(&1u16.to_le_bytes());
+        out.extend_from_slice(&24u16.to_le_bytes());
+        out.extend_from_slice(&0u32.to_le_bytes());
+        out.extend_from_slice(&data_len.to_le_bytes());
+        out.extend_from_slice(&2835u32.to_le_bytes());
+        out.extend_from_slice(&2835u32.to_le_bytes());
+        out.extend_from_slice(&[0; 8]);
+        for y in (0..self.height).rev() {
+            for x in 0..self.width {
+                let [r, g, b] = self.rgb[y * self.width + x];
+                out.extend_from_slice(&[b, g, r]);
+            }
+            out.resize(out.len() + row - self.width * 3, 0);
+        }
+        out
+    }
+}
+
+/// WiX draws black text on the left of the banner and on the right of the side panel's dialog,
+/// so both stay white there; the mark sits on the free side.
+fn installer_art(banner: &Path, dialog: &Path) -> Result<()> {
+    const WHITE: [u8; 3] = [255, 255, 255];
+    // The app's sidebar colour (theme::TOKENS.bg_sidebar).
+    const PANEL: [u8; 3] = [0x13, 0x16, 0x1e];
+
+    let mut top = Canvas::new(493, 58, WHITE);
+    top.draw_icon(493 - 46 - 8, 6, 46);
+    std::fs::write(banner, top.bmp()).with_context(|| format!("writing {}", banner.display()))?;
+
+    // The Welcome and Finish pages put their text from x = 135 of 370 dialog units (180 px).
+    let mut side = Canvas::new(493, 312, WHITE);
+    side.fill_rect(0, 0, 164, 312, PANEL);
+    side.draw_icon((164 - 96) / 2, 56, 96);
+    std::fs::write(dialog, side.bmp()).with_context(|| format!("writing {}", dialog.display()))?;
+    println!("wrote {} and {}", banner.display(), dialog.display());
+    Ok(())
 }
