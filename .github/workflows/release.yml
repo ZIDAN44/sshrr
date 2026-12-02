@@ -61,8 +61,10 @@ jobs:
       matrix:
         include:
           # Ubuntu 22.04 (glibc 2.35): the packages run on that and anything newer.
-          - { arch: x86_64, runner: ubuntu-22.04 }
-          - { arch: aarch64, runner: ubuntu-22.04-arm }
+          - { arch: x86_64, runner: ubuntu-22.04, glibc: "2.35", formats: "tar,deb,rpm,appimage", cross: "" }
+          - { arch: aarch64, runner: ubuntu-22.04-arm, glibc: "2.35", formats: "tar,deb,rpm,appimage", cross: "" }
+          # RISC-V: cross-compiled on Ubuntu 24.04 (glibc 2.39) and smoke-tested under QEMU.
+          - { arch: riscv64, runner: ubuntu-24.04, glibc: "2.39", formats: "tar,deb,rpm", cross: riscv64gc-unknown-linux-gnu }
     runs-on: ${{ matrix.runner }}
     steps:
       - name: Harden runner
@@ -73,16 +75,33 @@ jobs:
         with:
           persist-credentials: false
       - name: Install Rust
-        run: rustup toolchain install stable --profile minimal --no-self-update && rustup default stable
+        env:
+          CROSS: ${{ matrix.cross }}
+        run: |
+          rustup toolchain install stable --profile minimal --no-self-update ${CROSS:+--target "$CROSS"}
+          rustup default stable
       - name: Build dependencies
+        env:
+          CROSS: ${{ matrix.cross }}
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends libxkbcommon-dev libwayland-dev libx11-dev libxcursor-dev libxrandr-dev libxi-dev libgl1-mesa-dev pkg-config desktop-file-utils file
+          if [[ -n "$CROSS" ]]; then
+            sudo apt-get install -y --no-install-recommends gcc-riscv64-linux-gnu libc6-dev-riscv64-cross qemu-user
+          fi
           sudo packaging/linux/install-nfpm.sh
       - name: Package
         env:
-          GLIBC_FLOOR: "2.35"
-        run: packaging/linux/package.sh
+          GLIBC_FLOOR: ${{ matrix.glibc }}
+          FORMATS: ${{ matrix.formats }}
+          ARCH: ${{ matrix.arch }}
+          CROSS: ${{ matrix.cross }}
+        run: |
+          if [[ -n "$CROSS" ]]; then
+            export CROSS_ARCH="$ARCH" CROSS_TARGET="$CROSS" CROSS_COMPILE=riscv64-linux-gnu-
+            export EMULATOR="qemu-riscv64 -L /usr/riscv64-linux-gnu"
+          fi
+          packaging/linux/package.sh --formats "$FORMATS"
       - name: Check the packages
         run: |
           dpkg-deb --info dist/release/*.deb

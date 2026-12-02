@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Build and package sshrr for Linux (x86_64 or aarch64, the host's architecture):
+# Build and package sshrr for Linux (x86_64 or aarch64 natively, riscv64 cross-compiled):
 #
 #   $DIST/sshrr-<version>-linux-<arch>.tar.gz    plain tree (bin/, share/) for any distro
 #   $DIST/sshrr-<version>-linux-<arch>.deb       Debian, Ubuntu, Mint, Pop!_OS, ...
@@ -12,6 +12,11 @@
 # runtime are downloaded into $CARGO_TARGET_DIR, pinned by SHA-256. Build on an old distro (CI:
 # Ubuntu 22.04, glibc 2.35) so the binaries run on newer ones; set GLIBC_FLOOR for another one.
 # Optional: desktop-file-validate.
+#
+# Cross builds (CI: riscv64 on Ubuntu 24.04, so GLIBC_FLOOR=2.39; tar, deb and rpm only): set
+# CROSS_ARCH (riscv64), CROSS_TARGET (the Rust triple, e.g. riscv64gc-unknown-linux-gnu),
+# CROSS_COMPILE (the binutils prefix, e.g. riscv64-linux-gnu-, also used as the C compiler and
+# linker) and optionally EMULATOR (e.g. qemu-riscv64 -L /usr/riscv64-linux-gnu) for the smoke test.
 set -euo pipefail
 # shellcheck source=../env.sh
 . "$(dirname "${BASH_SOURCE[0]}")/../env.sh"
@@ -23,7 +28,7 @@ while [[ $# -gt 0 ]]; do
   case "$1" in
     --skip-build) SKIP_BUILD=1; shift ;;
     --formats) FORMATS="$2"; shift 2 ;;
-    -h | --help) sed -n '2,15p' "$0"; exit 0 ;;
+    -h | --help) sed -n '2,21p' "$0"; exit 0 ;;
     *) echo "unknown argument: $1" >&2; exit 2 ;;
   esac
 done
@@ -36,20 +41,33 @@ for fmt in $FORMATS; do
 done
 has() { case " $FORMATS " in *" $1 "*) return 0 ;; *) return 1 ;; esac; }
 
-ARCH="$(uname -m)"
+ARCH="${CROSS_ARCH:-$(uname -m)}"
 case "$ARCH" in
   x86_64) DEB_ARCH=amd64 ;;
   aarch64 | arm64) ARCH=aarch64; DEB_ARCH=arm64 ;;
+  riscv64) DEB_ARCH=riscv64 ;;
   *) echo "unsupported architecture $ARCH" >&2; exit 2 ;;
 esac
+if [[ -n "${CROSS_TARGET:-}" ]]; then
+  : "${CROSS_COMPILE:?CROSS_COMPILE (the binutils prefix) is needed with CROSS_TARGET}"
+  # cargo's linker and the C compiler for crates with C code (ring), for this target only.
+  triple_env="$(printf %s "$CROSS_TARGET" | tr 'a-z-' 'A-Z_')"
+  export "CARGO_TARGET_${triple_env}_LINKER=${CROSS_COMPILE}gcc"
+  export "CC_${CROSS_TARGET//-/_}=${CROSS_COMPILE}gcc"
+  export "AR_${CROSS_TARGET//-/_}=${CROSS_COMPILE}ar"
+fi
+if has appimage && [[ "$ARCH" != x86_64 && "$ARCH" != aarch64 ]]; then
+  echo "no pinned AppImage tools for $ARCH; use --formats tar,deb,rpm" >&2
+  exit 2
+fi
 export SSHRR_MAINTAINER="${SSHRR_MAINTAINER:-sshrr maintainers <maintainers@sshrr.invalid>}"
 BASENAME="sshrr-$VERSION-linux-$ARCH"
 echo "==> sshrr $VERSION for Linux $ARCH ($FORMATS)"
 
 if [[ "$SKIP_BUILD" = 0 ]]; then
-  (cd "$ROOT" && cargo build --release --locked -p sshrr -p sshrr-cli)
+  (cd "$ROOT" && cargo build --release --locked -p sshrr -p sshrr-cli ${CROSS_TARGET:+--target "$CROSS_TARGET"})
 fi
-BIN="$CARGO_TARGET_DIR/release"
+BIN="$CARGO_TARGET_DIR/${CROSS_TARGET:+$CROSS_TARGET/}release"
 WORK="$CARGO_TARGET_DIR/linux-package"
 STAGE="$WORK/root"
 rm -rf "$WORK"
@@ -57,7 +75,7 @@ rm -rf "$WORK"
 # ---- stage an FHS tree (shared by every format) -------------------------------------------------
 for exe in sshrr sshrr-cli; do
   install -Dm755 "$BIN/$exe" "$STAGE/usr/bin/$exe"
-  strip "$STAGE/usr/bin/$exe" 2>/dev/null || true
+  "${CROSS_COMPILE:-}strip" "$STAGE/usr/bin/$exe" 2>/dev/null || true
 done
 install -Dm644 "$HERE/sshrr.desktop" "$STAGE/usr/share/applications/sshrr.desktop"
 for size in 16 24 32 48 64 128 256 512; do
@@ -68,9 +86,19 @@ copy_docs "$STAGE/usr/share/doc/sshrr"
 if command -v desktop-file-validate >/dev/null; then
   desktop-file-validate "$STAGE/usr/share/applications/sshrr.desktop"
 fi
-# Smoke test before packaging anything.
-"$STAGE/usr/bin/sshrr" --version
-"$STAGE/usr/bin/sshrr-cli" --version
+# Smoke test before packaging anything (under EMULATOR for a cross build, if one is given).
+if [[ -z "${CROSS_TARGET:-}" ]]; then
+  "$STAGE/usr/bin/sshrr" --version
+  "$STAGE/usr/bin/sshrr-cli" --version
+elif [[ -n "${EMULATOR:-}" ]]; then
+  # EMULATOR is a command line (program and its flags), so it is split on purpose.
+  # shellcheck disable=SC2086
+  $EMULATOR "$STAGE/usr/bin/sshrr" --version
+  # shellcheck disable=SC2086
+  $EMULATOR "$STAGE/usr/bin/sshrr-cli" --version
+else
+  warn "cross build for $ARCH not smoke-tested (set EMULATOR)"
+fi
 
 # ---- .tar.gz ------------------------------------------------------------------------------------
 if has tar; then
