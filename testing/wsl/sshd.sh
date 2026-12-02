@@ -9,7 +9,7 @@ D=/tmp/sshrr-wsl
 case "${1:-}" in
   start)
     user="$2"; pub="$3"
-    [ -f "$D/sshd.pid" ] && kill "$(cat "$D/sshd.pid")" 2>/dev/null || true
+    if [ -f "$D/sshd.pid" ]; then kill "$(cat "$D/sshd.pid")" 2>/dev/null || true; fi
     rm -rf "$D"; mkdir -p "$D" /run/sshd; chmod 755 "$D"
     ssh-keygen -q -t ed25519 -N '' -f "$D/host_ed25519"
     install -m 644 "$pub" "$D/authorized_keys"
@@ -30,7 +30,7 @@ CFG
     ssh-keygen -lf "$D/host_ed25519.pub"
     ;;
   stop)
-    [ -f "$D/sshd.pid" ] && kill "$(cat "$D/sshd.pid")" 2>/dev/null || true
+    if [ -f "$D/sshd.pid" ]; then kill "$(cat "$D/sshd.pid")" 2>/dev/null || true; fi
     rm -rf "$D"
     echo stopped
     ;;
