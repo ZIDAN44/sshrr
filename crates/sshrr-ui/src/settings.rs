@@ -11,11 +11,15 @@ pub struct Settings {
     pub copy_on_select: bool,
     /// Ask before closing a tab whose connection is still open.
     pub confirm_close: bool,
+    /// Look for new releases on GitHub soon after start and every few hours.
+    pub check_updates: bool,
+    /// Offer pre-releases (`v1.2.0-rc.1`) as well.
+    pub prerelease_updates: bool,
 }
 
 impl Default for Settings {
     fn default() -> Self {
-        Self { font_size: 14.0, copy_on_select: false, confirm_close: true }
+        Self { font_size: 14.0, copy_on_select: false, confirm_close: true, check_updates: true, prerelease_updates: false }
     }
 }
 

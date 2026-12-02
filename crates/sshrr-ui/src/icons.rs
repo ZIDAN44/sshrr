@@ -39,6 +39,7 @@ pub enum Icon {
     Check,
     Alert,
     Info,
+    Download,
 }
 
 /// Paints on a 24x24 design grid scaled into a rect.
@@ -232,6 +233,11 @@ fn draw(pen: &Pen<'_>, icon: Icon) {
             pen.line(&[(15.5, 2.5), (16.0, 5.0), (13.5, 6.5)]);
         }
         Icon::Check => pen.line(&[(5.0, 12.5), (10.0, 17.5), (19.0, 7.0)]),
+        Icon::Download => {
+            pen.line(&[(12.0, 3.5), (12.0, 15.0)]);
+            pen.line(&[(7.0, 10.5), (12.0, 15.5), (17.0, 10.5)]);
+            pen.line(&[(4.0, 16.0), (4.0, 20.5), (20.0, 20.5), (20.0, 16.0)]);
+        }
         Icon::Alert => {
             pen.closed(&[(12.0, 3.0), (21.5, 20.0), (2.5, 20.0)]);
             pen.line(&[(12.0, 9.5), (12.0, 14.0)]);

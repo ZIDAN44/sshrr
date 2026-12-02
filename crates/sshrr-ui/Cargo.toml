@@ -13,6 +13,7 @@ workspace = true
 sshrr-core.workspace = true
 sshrr-ssh.workspace = true
 sshrr-term.workspace = true
+sshrr-update.workspace = true
 egui.workspace = true
 eframe.workspace = true
 rfd.workspace = true
@@ -27,6 +28,7 @@ skrifa = { version = "0.44", default-features = false, features = ["std"] }
 [dev-dependencies]
 egui_kittest = { version = "0.37", features = ["eframe", "wgpu", "snapshot"] }
 sshrr-core.workspace = true
+sshrr-update = { workspace = true, features = ["test-server"] }
 
 [[test]]
 name = "it"

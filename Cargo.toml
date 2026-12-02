@@ -16,6 +16,7 @@ sshrr-core = { path = "crates/sshrr-core" }
 sshrr-ssh = { path = "crates/sshrr-ssh" }
 sshrr-term = { path = "crates/sshrr-term" }
 sshrr-ui = { path = "crates/sshrr-ui" }
+sshrr-update = { path = "crates/sshrr-update" }
 
 thiserror = "2"
 anyhow = "1"

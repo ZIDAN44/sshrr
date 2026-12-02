@@ -11,6 +11,7 @@ mod session;
 mod settings;
 mod terminal_view;
 mod theme;
+mod updates;
 mod vault;
 mod widgets;
 

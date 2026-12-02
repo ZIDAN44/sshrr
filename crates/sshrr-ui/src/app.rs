@@ -14,6 +14,7 @@ use crate::session::{SessionTab, State, Target, spec_for_host};
 use crate::settings::Settings;
 use crate::terminal_view;
 use crate::theme::{self, TOKENS};
+use crate::updates::{self, UpdateAction};
 use crate::vault::{self, HostsAction, HostsPage};
 use crate::widgets::{self, Status};
 
@@ -41,13 +42,23 @@ enum Confirm {
     DeleteHost(Uuid),
     DeleteIdentity(Uuid),
     CloseTab(u64),
+    /// Install the downloaded update and start again, closing open connections.
+    Restart,
 }
 
 /// Startup options (the defaults are what the desktop app uses).
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone)]
 pub struct AppOptions {
     /// Keep secrets in memory instead of the OS keychain (tests).
     pub memory_secrets: bool,
+    /// Where to look for new releases; `None` turns the updater off (tests).
+    pub update_feed: Option<sshrr_update::Feed>,
+}
+
+impl Default for AppOptions {
+    fn default() -> Self {
+        Self { memory_secrets: false, update_feed: Some(sshrr_update::Feed::current()) }
+    }
 }
 
 pub struct SshrrApp {
@@ -64,6 +75,7 @@ pub struct SshrrApp {
     identity_editor: Option<IdentityEditor>,
     toasts: Vec<Toast>,
     confirm: Option<Confirm>,
+    updater: Option<sshrr_update::Updater>,
 }
 
 impl SshrrApp {
@@ -89,10 +101,16 @@ impl SshrrApp {
         let runtime =
             tokio::runtime::Builder::new_multi_thread().worker_threads(2).thread_name("sshrr-net").enable_all().build().expect("tokio runtime");
         let secrets = if options.memory_secrets { SecretStore::memory() } else { SecretStore::open() };
+        let settings = Settings::load();
+        let updater = options.update_feed.map(|feed| {
+            let config = sshrr_update::Config { feed, ..sshrr_update::Config::for_app(settings.check_updates, settings.prerelease_updates) };
+            let ctx = cc.egui_ctx.clone();
+            sshrr_update::Updater::start(config, move || ctx.request_repaint())
+        });
         let mut app = Self {
             store,
             secrets,
-            settings: Settings::load(),
+            settings,
             runtime,
             tabs: Vec::new(),
             active: Active::Vault,
@@ -103,12 +121,20 @@ impl SshrrApp {
             identity_editor: None,
             toasts: Vec::new(),
             confirm: None,
+            updater,
         };
         if let Some(e) = startup_error {
             app.toast(format!("Could not open the vault: {e}. Changes are saved to a separate file."), Status::Critical);
         }
         if let Some(reason) = app.secrets.fallback_reason() {
             app.toast(format!("System keychain unavailable ({reason}); passwords are kept in memory only."), Status::Warning);
+        }
+        match app.updater.as_ref().and_then(sshrr_update::Updater::outcome) {
+            Some(sshrr_update::Outcome::Updated(v)) => app.toast(format!("Updated to sshrr {v}."), Status::Good),
+            Some(sshrr_update::Outcome::NotInstalled { version, log }) => {
+                app.toast(format!("The update to sshrr {version} didn't install. Details: {}", log.display()), Status::Warning);
+            }
+            None => {}
         }
         app
     }
@@ -366,7 +392,15 @@ impl SshrrApp {
                         self.activate(Active::Tab(id));
                     }
                 }
-                // Pinned to the bottom of the sidebar.
+                // Pinned to the bottom of the sidebar, an update above the keychain line.
+                let update = self.updater.as_ref().and_then(|u| updates::sidebar_label(&u.status()));
+                if let Some(label) = update {
+                    let row = Rect::from_min_max(pos2(r.left(), r.bottom() - 64.0), pos2(r.right(), r.bottom() - 28.0));
+                    let resp = ui.scope_builder(egui::UiBuilder::new().max_rect(row), |ui| nav_button(ui, Icon::Download, &label, None, false)).inner;
+                    if resp.clicked() {
+                        self.page = Page::Settings;
+                    }
+                }
                 let (kind, text) = match self.secrets.fallback_reason() {
                     None => (Status::Good, "Secrets in system keychain"),
                     Some(_) => (Status::Warning, "Secrets in memory only"),
@@ -515,14 +549,42 @@ impl SshrrApp {
     }
 
     fn settings_ui(&mut self, ui: &mut Ui) {
-        page_header(ui, "Settings", "Terminal behaviour and where sshrr keeps your data.");
+        page_header(ui, "Settings", "Terminal behaviour, updates and where sshrr keeps your data.");
         let before = self.settings.clone();
         let width = ui.available_width().min(640.0);
         egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| self.settings_cards(ui, width));
-        if before != self.settings
-            && let Err(e) = self.settings.save()
-        {
-            self.toast(format!("Could not save settings: {e}"), Status::Critical);
+        if before != self.settings {
+            if let Err(e) = self.settings.save() {
+                self.toast(format!("Could not save settings: {e}"), Status::Critical);
+            }
+            if let Some(u) = &self.updater {
+                u.configure(self.settings.check_updates, self.settings.prerelease_updates);
+            }
+        }
+    }
+
+    fn update_action(&mut self, ctx: &egui::Context, action: UpdateAction) {
+        let Some(updater) = &self.updater else { return };
+        match action {
+            UpdateAction::Check => updater.check_now(),
+            UpdateAction::Download => updater.download(),
+            UpdateAction::Restart => {
+                if self.tabs.iter().any(|t| t.state == State::Connected) {
+                    self.confirm = Some(Confirm::Restart);
+                } else {
+                    self.restart_to_update(ctx);
+                }
+            }
+        }
+    }
+
+    /// Start the installer (it waits for sshrr to exit) and close the window.
+    fn restart_to_update(&mut self, ctx: &egui::Context) {
+        let Some(updater) = &self.updater else { return };
+        match updater.install_on_exit(true) {
+            Ok(true) => ctx.send_viewport_cmd(egui::ViewportCommand::Close),
+            Ok(false) => self.toast("There is no downloaded update to install.", Status::Warning),
+            Err(e) => self.toast(format!("The update couldn't start: {e}"), Status::Critical),
         }
     }
 
@@ -575,6 +637,16 @@ impl SshrrApp {
                 Some(r) => widgets::status(ui, Status::Warning, &format!("System keychain unavailable: {r}. Secrets last until sshrr closes.")),
             }
         });
+        ui.add_space(12.0);
+        let action = theme::card()
+            .show(ui, |ui| {
+                ui.set_width(width - 36.0);
+                updates::card(ui, self.updater.as_ref(), &mut self.settings)
+            })
+            .inner;
+        if let Some(action) = action {
+            self.update_action(&ui.ctx().clone(), action);
+        }
         ui.add_space(12.0);
         theme::card().show(ui, |ui| {
             ui.set_width(width - 36.0);
@@ -709,6 +781,15 @@ impl SshrrApp {
                 let name = self.tabs.iter().find(|t| t.id == *id).map(|t| t.title()).unwrap_or_default();
                 (format!("Close {name}?"), "The connection is still open; closing the tab disconnects it.".to_owned(), "Disconnect")
             }
+            Confirm::Restart => {
+                let open = self.tabs.iter().filter(|t| t.state == State::Connected).count();
+                let plural = if open == 1 { "" } else { "s" };
+                (
+                    "Restart to update?".to_owned(),
+                    format!("sshrr closes to install the update and starts again. {open} open connection{plural} will be closed."),
+                    "Restart",
+                )
+            }
         };
         let mut yes = false;
         let mut no = false;
@@ -752,6 +833,7 @@ impl SshrrApp {
                     self.save_vault();
                 }
                 Some(Confirm::CloseTab(id)) => self.close_tab(id),
+                Some(Confirm::Restart) => self.restart_to_update(ctx),
                 None => {}
             }
         } else if no {
@@ -823,11 +905,21 @@ impl eframe::App for SshrrApp {
         if self.tabs.iter().any(|t| matches!(t.state, State::Connecting(_))) {
             ctx.request_repaint_after(Duration::from_millis(50));
         }
+        // The download's progress bar moves.
+        if self.updater.as_ref().is_some_and(|u| matches!(u.status(), sshrr_update::Status::Downloading(_))) {
+            ctx.request_repaint_after(Duration::from_millis(250));
+        }
     }
 
     fn on_exit(&mut self) {
         for tab in &self.tabs {
             tab.close();
+        }
+        // A downloaded update installs once sshrr has exited (already started by "Restart").
+        if let Some(u) = &self.updater
+            && let Err(e) = u.install_on_exit(false)
+        {
+            log::warn!("updates: {e}");
         }
     }
 }

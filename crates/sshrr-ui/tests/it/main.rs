@@ -29,7 +29,9 @@ fn harness() -> Harness<'static, SshrrApp> {
     for f in ["vault.json", "known_hosts", "settings.json"] {
         let _ = std::fs::remove_file(dir.join(f));
     }
-    Harness::builder().with_size(egui::vec2(1280.0, 800.0)).build_eframe(|cc| SshrrApp::with_options(cc, AppOptions { memory_secrets: true }))
+    Harness::builder()
+        .with_size(egui::vec2(1280.0, 800.0))
+        .build_eframe(|cc| SshrrApp::with_options(cc, AppOptions { memory_secrets: true, update_feed: None }))
 }
 
 fn shot(h: &mut Harness<'_, SshrrApp>, name: &str) {
@@ -105,6 +107,33 @@ fn the_vault_starts_empty_and_saves_a_new_host() {
     assert_eq!(hosts[0].tags, vec!["prod".to_owned(), "eu".to_owned()]);
     assert!(h.query_all_by_label_contains("web-1").next().is_some(), "the new host shows in the grid");
     shot(&mut h, "03-vault-with-host");
+}
+
+/// Settings › Updates against releases served on this computer: "Check now" finds the newer
+/// release, and the sidebar points at it. (A test build can't update itself, so it's offered
+/// the release page.)
+#[test]
+fn settings_finds_a_newer_release() {
+    use sshrr_update::test_server::{Reply, Server};
+    let _serial = SERIAL.lock().unwrap_or_else(|e| e.into_inner());
+    let server = Server::start().expect("test server");
+    let feed = sshrr_update::Feed::local(&server.base).expect("local feed");
+    server.put("releases", Reply::ok(format!(r#"[{{"tag_name": "v9.0.0", "draft": false, "html_url": "{}tag/v9.0.0", "assets": []}}]"#, feed.files)));
+    let dir = config_dir();
+    let _ = std::fs::remove_file(dir.join("settings.json"));
+    let mut h = Harness::builder()
+        .with_size(egui::vec2(1280.0, 1400.0))
+        .build_eframe(|cc| SshrrApp::with_options(cc, AppOptions { memory_secrets: true, update_feed: Some(feed) }));
+    h.run_steps(3);
+    h.get_by_role_and_label(egui::Role::Tab, "Settings").click();
+    h.run_steps(3);
+    assert!(h.query_by_label_contains("Not checked yet").is_some());
+    h.get_by_label("Check now").click();
+    assert!(wait_until(&mut h, 15, |h| h.query_by_label_contains("sshrr 9.0.0 is available").is_some()), "the newer release is found");
+    assert!(h.query_by_label_contains("release page").is_some(), "a test build is sent to the release page");
+    assert!(h.query_by_label("Release notes").is_some());
+    assert!(h.query_by_label_contains("Update to 9.0.0").is_some(), "the sidebar shows it");
+    shot(&mut h, "04-update-available");
 }
 
 fn sshd() -> Option<(String, String)> {

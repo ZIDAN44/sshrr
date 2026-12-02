@@ -5114,6 +5114,7 @@ dependencies = [
  "sshrr-core",
  "sshrr-ssh",
  "sshrr-term",
+ "sshrr-update",
  "tokio",
  "uuid",
 ]
