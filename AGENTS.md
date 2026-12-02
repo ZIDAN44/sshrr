@@ -4,6 +4,8 @@ The key words MUST, MUST NOT, SHOULD, SHOULD NOT and MAY are used as in RFC 2119
 
 These rules follow the structure of the storytold Craft repositories (https://github.com/storytold), adapted to an SSH client. They override your tool's defaults. `## This repository` below describes the project: layout, commands, paths and conventions.
 
+This file is the only place for agent rules and notes. Tool-specific files (`CLAUDE.md`) only import it; do not add rules or notes there.
+
 ## Authority
 
 1. Your operator (the person who gave you the task) sets the task. These rules change only by editing this file in its own commit.
@@ -72,5 +74,11 @@ Paths and conventions:
 - Config dir: `paths::config_dir()` — `set_config_dir` (tests) beats `SSHRR_CONFIG_DIR` beats the platform default. Files: `vault.json`, `known_hosts`, `settings.json`, `window.ron` (window size and position, written by eframe).
 - Secrets are keyed by `SecretKey` (`host:<id>:password`, `identity:<id>:passphrase`, `identity:<id>:private-key`) under service `sshrr`.
 - UI tests drive `SshrrApp::with_options(cc, AppOptions { memory_secrets: true })` through `egui_kittest`, find widgets by accessible label, and read state through the `#[doc(hidden)]` `test_tabs` / `test_hosts` accessors. Text fields are found with `get_by_role_and_label(Role::TextInput, ..)` and must be clicked before typing.
-- Keyboard in the terminal: Ctrl+C copies when text is selected and sends ^C otherwise; Ctrl+V and Ctrl+Shift+V paste; Shift+PageUp/PageDown/Home/End scroll back; Shift+drag selects inside mouse-aware programs; Ctrl+Tab cycles tabs. Changing these needs a matching change to the Settings page help text.
-- egui is 0.37: `App::ui(&mut self, ui, frame)`, `egui::Panel::{left,right,top}`, `egui::Role` (accesskit) for widget roles, `Id::unique`, `Popup::menu`.
+- Keyboard: in the terminal Ctrl+C copies when text is selected and sends ^C otherwise; Ctrl+V and Ctrl+Shift+V paste; Shift+PageUp/PageDown/Home/End scroll back; Shift+drag selects inside mouse-aware programs; Ctrl+= and Ctrl+- change the font size. Everywhere: Ctrl+Tab / Ctrl+Shift+Tab cycle tabs, Ctrl+Shift+K finds a host or quick-connects, Ctrl+Shift+N opens a new host. Changing these needs a matching change to the Settings page shortcut table and the README.
+- egui is 0.37: `App::ui(&mut self, ui, frame)`, `egui::Panel::{left,right,top,bottom}`, `egui::Role` (accesskit) for widget roles, `Id::unique`, `Popup::menu`.
+
+Working in this checkout:
+
+- On Windows, run the shell scripts (`testing/sshd/run.sh`) from Git Bash, or use `testing/sshd/run.ps1`. Run the WSL server with `wsl -d <distro> -u root --cd <repo-in-/mnt/c> -- bash testing/wsl/sshd.sh start <user> <public-key-file>`; from Git Bash set `MSYS_NO_PATHCONV=1` first so the paths are not rewritten.
+- To see the UI without a desktop session, run the UI tests and read the PNGs in `target/ui-shots/`.
+- Before driving the real window (screen automation, manual checks), start the app with `SSHRR_CONFIG_DIR` pointing at a temporary directory so the operator's vault, known hosts and window position are untouched.
