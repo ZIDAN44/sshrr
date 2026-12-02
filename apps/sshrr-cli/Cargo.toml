@@ -12,6 +12,7 @@ workspace = true
 [dependencies]
 sshrr-core.workspace = true
 sshrr-ssh.workspace = true
+sshrr-update.workspace = true
 tokio.workspace = true
 anyhow.workspace = true
 env_logger.workspace = true

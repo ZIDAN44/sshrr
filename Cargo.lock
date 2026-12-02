@@ -5065,6 +5065,7 @@ dependencies = [
  "log",
  "sshrr-core",
  "sshrr-ssh",
+ "sshrr-update",
  "tokio",
 ]
 
