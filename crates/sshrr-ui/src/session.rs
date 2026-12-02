@@ -14,7 +14,12 @@ use uuid::Uuid;
 pub enum State {
     Connecting(String),
     Connected,
-    Closed { error: Option<String>, exit_status: Option<u32> },
+    /// `cancelled`: the user cancelled a login prompt; not shown as a failure.
+    Closed {
+        error: Option<String>,
+        exit_status: Option<u32>,
+        cancelled: bool,
+    },
 }
 
 enum UiEvent {
@@ -301,10 +306,10 @@ impl SessionTab {
                         }
                     }
                 }
-                UiEvent::Ssh(Event::Closed { error, exit_status }) => {
+                UiEvent::Ssh(Event::Closed { error, exit_status, cancelled }) => {
                     self.host_key = None;
                     self.prompt = None;
-                    self.state = State::Closed { error, exit_status };
+                    self.state = State::Closed { error, exit_status, cancelled };
                 }
                 UiEvent::Term(TermEvent::Title(t)) => self.remote_title = t,
                 UiEvent::Term(TermEvent::Bell) => self.bell_at = Some(Instant::now()),

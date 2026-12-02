@@ -122,7 +122,7 @@ impl SshrrApp {
                 let state = match &t.state {
                     State::Connecting(s) => format!("connecting: {s}"),
                     State::Connected => "connected".to_owned(),
-                    State::Closed { error, exit_status } => format!("closed: {error:?} {exit_status:?}"),
+                    State::Closed { error, exit_status, cancelled } => format!("closed: {error:?} {exit_status:?} cancelled={cancelled}"),
                 };
                 let text = t.terminal.lock().map(|term| {
                     let screen = term.screen();
@@ -615,8 +615,15 @@ impl SshrrApp {
                         close = true;
                     }
                 }),
-                State::Closed { error, exit_status } => overlay(ui, area, |ui| {
+                State::Closed { error, exit_status, cancelled } => overlay(ui, area, |ui| {
                     match &error {
+                        None if cancelled => {
+                            ui.horizontal(|ui| {
+                                icons::icon(ui, Icon::Info, 16.0, TOKENS.text_secondary);
+                                ui.label(RichText::new("Login cancelled").font(theme::heading_font()).color(TOKENS.text));
+                            });
+                            ui.label(RichText::new("You cancelled the login. Reconnect to try again.").color(TOKENS.text_secondary));
+                        }
                         Some(e) => {
                             widgets::status(ui, Status::Critical, "Connection failed");
                             ui.add(egui::Label::new(RichText::new(e).color(TOKENS.text_secondary)).wrap());
@@ -818,6 +825,7 @@ fn state_words(state: &State) -> (Color32, &'static str) {
         State::Connected => (TOKENS.good, "connected"),
         State::Connecting(_) => (TOKENS.warning, "connecting"),
         State::Closed { error: Some(_), .. } => (TOKENS.critical, "failed"),
+        State::Closed { cancelled: true, .. } => (TOKENS.text_muted, "cancelled"),
         State::Closed { .. } => (TOKENS.text_muted, "disconnected"),
     }
 }

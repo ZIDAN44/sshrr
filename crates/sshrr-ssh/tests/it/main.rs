@@ -255,7 +255,7 @@ async fn the_interactive_shell_gets_a_pty_that_follows_resizes() {
     let closed2 = closed.clone();
     let inner = sink(&script);
     let events: EventSink = Arc::new(move |e| match e {
-        Event::Closed { error, exit_status } => *closed2.lock().expect("lock") = Some((error, exit_status)),
+        Event::Closed { error, exit_status, .. } => *closed2.lock().expect("lock") = Some((error, exit_status)),
         other => inner(other),
     });
     let rt = tokio::runtime::Handle::current();

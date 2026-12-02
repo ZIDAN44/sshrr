@@ -120,8 +120,9 @@ pub enum Event {
     ShellOpened,
     /// The user ticked "remember" on a prompt and the answer worked: store it.
     Remember(Remember),
-    /// The connection ended. `error` is set when it ended because something failed.
-    Closed { error: Option<String>, exit_status: Option<u32> },
+    /// The connection ended. `error` is set when it ended because something failed;
+    /// `cancelled` when the user cancelled a login prompt (then `error` is `None`).
+    Closed { error: Option<String>, exit_status: Option<u32>, cancelled: bool },
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

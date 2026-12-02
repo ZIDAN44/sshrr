@@ -213,4 +213,14 @@ fn a_session_connects_runs_commands_and_full_screen_programs() {
     h.get_by_label("Reconnect").click();
     assert!(wait_until(&mut h, 20, |h| h.query_by_label("Continue").is_some() || state(h) == "connected"), "{}", state(&h));
     assert!(h.query_by_label("Trust and save").is_none(), "the saved host key is not asked again");
+
+    // Cancelling the password prompt is the user's choice, not a failure.
+    if h.query_by_label("Continue").is_some() {
+        h.key_press(Key::Escape);
+        assert!(wait_until(&mut h, 10, |h| state(h).contains("cancelled=true")), "{}", state(&h));
+        h.run_steps(3);
+        assert!(h.query_by_label_contains("Login cancelled").is_some());
+        assert!(h.query_by_label_contains("Connection failed").is_none());
+        shot(&mut h, "10-login-cancelled");
+    }
 }

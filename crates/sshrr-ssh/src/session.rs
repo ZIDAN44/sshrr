@@ -33,11 +33,12 @@ impl Session {
         let (commands, rx) = mpsc::unbounded_channel();
         let events2 = events.clone();
         runtime.spawn(async move {
-            let (error, exit_status) = match run_shell(spec, pty, &events2, output, rx).await {
-                Ok(status) => (None, status),
-                Err(e) => (Some(e.to_string()), None),
+            let (error, exit_status, cancelled) = match run_shell(spec, pty, &events2, output, rx).await {
+                Ok(status) => (None, status, false),
+                Err(SshError::Cancelled) => (None, None, true),
+                Err(e) => (Some(e.to_string()), None, false),
             };
-            events2(Event::Closed { error, exit_status });
+            events2(Event::Closed { error, exit_status, cancelled });
         });
         Self { commands }
     }
