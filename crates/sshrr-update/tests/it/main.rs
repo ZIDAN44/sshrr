@@ -293,6 +293,7 @@ fn fake_install() -> Option<(Kind, PathBuf, String, Vec<u8>)> {
     None
 }
 
+#[cfg(any(windows, target_os = "linux"))]
 fn run_ok(cmd: &mut std::process::Command) {
     let status = cmd.status().unwrap();
     assert!(status.success(), "{cmd:?}: {status}");

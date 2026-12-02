@@ -283,7 +283,7 @@ mod tests {
     struct Sys {
         os: System,
         env: Vec<(&'static str, &'static str)>,
-        files: Vec<&'static str>,
+        files: Vec<PathBuf>,
         writable: bool,
         package: Option<Package>,
         msi: Option<&'static str>,
@@ -295,29 +295,38 @@ mod tests {
         }
 
         fn kind(&self, exe: &str) -> Result<Kind, String> {
+            self.kind_at(Path::new(exe))
+        }
+
+        fn kind_at(&self, exe: &Path) -> Result<Kind, String> {
             let env = |k: &str| self.env.iter().find(|(n, _)| *n == k).map(|(_, v)| PathBuf::from(v));
-            let file = |f: &Path| self.files.iter().any(|x| Path::new(x) == f);
+            let file = |f: &Path| self.files.iter().any(|x| x == f);
             let writable = |_: &Path| self.writable;
             let package = |k: Package| self.package == Some(k);
             let canonical = |p: &Path| Some(p.to_path_buf());
             let msi = || self.msi.map(PathBuf::from);
             let probe = Probe { os: self.os, env: &env, file: &file, canonical: &canonical, writable: &writable, package: &package, msi_dir: &msi };
-            detect_at(Path::new(exe), &probe)
+            detect_at(exe, &probe)
         }
     }
 
     #[test]
     fn windows_msi_and_zip_are_told_apart() {
+        // Folders are joined rather than written with `\`, so the test runs on any system.
         let mut sys = Sys::new(System::Windows);
+        let installed = r"C:\Users\zoe\AppData\Local\Programs\sshrr";
         sys.msi = Some(r"C:\Users\zoe\AppData\Local\Programs\sshrr\");
-        let exe = r"C:\Users\zoe\AppData\Local\Programs\sshrr\sshrr.exe";
-        assert!(matches!(sys.kind(exe), Ok(Kind::Msi { .. })));
-        assert!(matches!(sys.kind(&exe.to_uppercase()), Ok(Kind::Msi { .. })), "paths compare without case");
-        assert!(sys.kind(r"C:\src\sshrr\target\release\sshrr.exe").is_err(), "a developer's build");
-        sys.files = vec![r"D:\Tools\sshrr\portable.txt"];
-        assert_eq!(sys.kind(r"D:\Tools\sshrr\sshrr.exe"), Ok(Kind::Portable { dir: r"D:\Tools\sshrr".into() }));
+        let exe = Path::new(installed).join("sshrr.exe");
+        assert!(matches!(sys.kind_at(&exe), Ok(Kind::Msi { .. })));
+        let upper = Path::new(&installed.to_uppercase()).join("SSHRR.EXE");
+        assert!(matches!(sys.kind_at(&upper), Ok(Kind::Msi { .. })), "paths compare without case");
+        let dev = Path::new(r"C:\src\sshrr\target\release").join("sshrr.exe");
+        assert!(sys.kind_at(&dev).is_err(), "a developer's build");
+        let portable = Path::new(r"D:\Tools\sshrr");
+        sys.files = vec![portable.join(PORTABLE_MARKER)];
+        assert_eq!(sys.kind_at(&portable.join("sshrr.exe")), Ok(Kind::Portable { dir: portable.to_path_buf() }));
         sys.writable = false;
-        assert!(sys.kind(r"D:\Tools\sshrr\sshrr.exe").is_err(), "a folder this user can't write");
+        assert!(sys.kind_at(&portable.join("sshrr.exe")).is_err(), "a folder this user can't write");
     }
 
     #[test]
@@ -338,7 +347,7 @@ mod tests {
         sys.env = vec![("FLATPAK_ID", APP_ID)];
         assert_eq!(sys.kind("/app/bin/sshrr"), Ok(Kind::Flatpak));
         sys.env = vec![("APPIMAGE", "/home/zoe/sshrr.AppImage"), ("APPDIR", "/tmp/.mount_s")];
-        sys.files = vec!["/home/zoe/sshrr.AppImage"];
+        sys.files = vec!["/home/zoe/sshrr.AppImage".into()];
         assert_eq!(sys.kind("/tmp/.mount_s/usr/bin/sshrr"), Ok(Kind::AppImage { image: "/home/zoe/sshrr.AppImage".into() }));
         // Another program's AppImage, passed on to an sshrr it started, is never replaced.
         sys.env = vec![("APPIMAGE", "/home/zoe/sshrr.AppImage"), ("APPDIR", "/tmp/.mount_other")];
@@ -353,7 +362,7 @@ mod tests {
         sys.package = None;
         assert!(sys.kind("/usr/bin/sshrr").is_err(), "put there some other way");
         assert!(sys.kind("/nix/store/abc-sshrr/bin/sshrr").is_err());
-        sys.files = vec!["/home/zoe/apps/sshrr-0.1.0-linux-x86_64/share/applications/sshrr.desktop"];
+        sys.files = vec!["/home/zoe/apps/sshrr-0.1.0-linux-x86_64/share/applications/sshrr.desktop".into()];
         assert_eq!(
             sys.kind("/home/zoe/apps/sshrr-0.1.0-linux-x86_64/bin/sshrr"),
             Ok(Kind::Tarball { root: "/home/zoe/apps/sshrr-0.1.0-linux-x86_64".into() })
@@ -361,7 +370,7 @@ mod tests {
         assert!(sys.kind("/home/zoe/src/sshrr/target/release/sshrr").is_err());
         sys.writable = false;
         assert!(sys.kind("/home/zoe/apps/sshrr-0.1.0-linux-x86_64/bin/sshrr").is_err());
-        sys.files = vec!["/usr/local/share/applications/sshrr.desktop"];
+        sys.files = vec!["/usr/local/share/applications/sshrr.desktop".into()];
         sys.writable = true;
         assert!(sys.kind("/usr/local/bin/sshrr").is_err(), "a system tree (FreeBSD's package) isn't unpacked over");
     }
