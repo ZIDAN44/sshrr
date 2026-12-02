@@ -1,0 +1,10 @@
+#!/bin/sh
+# sshrr AppImage entry point (installed by packaging/linux/package.sh). Runs the GUI, or the
+# command-line client when called as `sshrr.AppImage cli ...`.
+set -eu
+APPDIR="$(dirname "$(readlink -f "$0")")"
+if [ "${1:-}" = cli ]; then
+  shift
+  exec "$APPDIR/usr/bin/sshrr-cli" "$@"
+fi
+exec "$APPDIR/usr/bin/sshrr" "$@"

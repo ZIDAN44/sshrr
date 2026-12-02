@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=sshrr
+GenericName=SSH Client
+Comment=Connect to your servers over SSH
+Exec=sshrr
+TryExec=sshrr
+Icon=sshrr
+Terminal=false
+StartupNotify=true
+StartupWMClass=sshrr
+Categories=Network;RemoteAccess;
+Keywords=ssh;terminal;server;remote;shell;
