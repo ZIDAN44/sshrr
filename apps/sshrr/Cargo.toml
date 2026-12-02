@@ -10,6 +10,8 @@ workspace = true
 
 [dependencies]
 sshrr-ui.workspace = true
-eframe.workspace = true
+sshrr-core.workspace = true
+# `persistence` remembers the window size and position (see `persistence_path` in main.rs).
+eframe = { workspace = true, features = ["persistence"] }
 env_logger.workspace = true
 egui.workspace = true

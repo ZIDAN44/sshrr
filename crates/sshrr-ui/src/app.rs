@@ -784,6 +784,12 @@ impl SshrrApp {
 }
 
 impl eframe::App for SshrrApp {
+    /// Only the window geometry is persisted (see `apps/sshrr`); egui's own memory would also
+    /// keep text-field state, which has no business on disk next to the vault.
+    fn persist_egui_memory(&self) -> bool {
+        false
+    }
+
     fn logic(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
         self.poll_sessions(ctx);
     }

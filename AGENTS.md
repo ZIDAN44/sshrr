@@ -69,7 +69,7 @@ Checks for the crates you changed:
 
 Paths and conventions:
 
-- Config dir: `paths::config_dir()` — `set_config_dir` (tests) beats `SSHRR_CONFIG_DIR` beats the platform default. Files: `vault.json`, `known_hosts`, `settings.json`.
+- Config dir: `paths::config_dir()` — `set_config_dir` (tests) beats `SSHRR_CONFIG_DIR` beats the platform default. Files: `vault.json`, `known_hosts`, `settings.json`, `window.ron` (window size and position, written by eframe).
 - Secrets are keyed by `SecretKey` (`host:<id>:password`, `identity:<id>:passphrase`, `identity:<id>:private-key`) under service `sshrr`.
 - UI tests drive `SshrrApp::with_options(cc, AppOptions { memory_secrets: true })` through `egui_kittest`, find widgets by accessible label, and read state through the `#[doc(hidden)]` `test_tabs` / `test_hosts` accessors. Text fields are found with `get_by_role_and_label(Role::TextInput, ..)` and must be clicked before typing.
 - Keyboard in the terminal: Ctrl+C copies when text is selected and sends ^C otherwise; Ctrl+V and Ctrl+Shift+V paste; Shift+PageUp/PageDown/Home/End scroll back; Shift+drag selects inside mouse-aware programs; Ctrl+Tab cycles tabs. Changing these needs a matching change to the Settings page help text.
