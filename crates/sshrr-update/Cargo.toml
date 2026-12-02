@@ -1,0 +1,43 @@
+[package]
+name = "sshrr-update"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+description = "Finds, downloads, checks and installs new sshrr releases from GitHub"
+
+[lints]
+workspace = true
+
+[features]
+# A small local HTTP server for tests of the updater (this crate's and the app's).
+test-server = []
+
+[dependencies]
+sshrr-core.workspace = true
+serde_json.workspace = true
+log.workspace = true
+thiserror.workspace = true
+# Release tags are compared as semantic versions (MIT or Apache-2.0).
+semver = "1"
+# HTTPS to GitHub: rustls with ring (already sshrr's crypto through russh) and the Mozilla roots.
+ureq = { version = "3.5", default-features = false, features = ["rustls"] }
+# SHA-256 of downloaded files.
+ring = "0.17"
+# Signed checksums: minisign signatures (Ed25519), verified only (MIT, no dependencies).
+minisign-verify = "0.3"
+
+[dev-dependencies]
+# Signs checksums in the tests with a key made at test time (MIT).
+minisign = "0.10"
+sshrr-update = { path = ".", features = ["test-server"] }
+
+[[test]]
+name = "it"
+path = "tests/it/main.rs"
+
+[target.'cfg(windows)'.dependencies]
+# Reads the folder the MSI recorded (`HKCU\Software\sshrr`), to tell an installed copy from
+# others (Microsoft's windows-rs, MIT or Apache-2.0).
+windows-registry = "0.6"
