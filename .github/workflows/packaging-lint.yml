@@ -1,5 +1,6 @@
 # Quick static checks of the release pipeline (seconds, no Rust build): workflow syntax, the
-# packaging shell and PowerShell scripts, and the Linux desktop entry and macOS Info.plist.
+# packaging shell and PowerShell scripts, the PKGBUILD, the Linux desktop entry, the Flatpak
+# manifest, the WiX installer sources and the macOS Info.plist.
 name: Packaging lint
 
 on:
@@ -32,7 +33,7 @@ jobs:
       - name: Install linters
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends shellcheck desktop-file-utils libxml2-utils
+          sudo apt-get install -y --no-install-recommends shellcheck desktop-file-utils libxml2-utils python3-yaml
           version=1.7.12
           curl --proto '=https' --proto-redir '=https' -fsSL --retry 3 -o "$RUNNER_TEMP/actionlint.tar.gz" \
             "https://github.com/rhysd/actionlint/releases/download/v$version/actionlint_${version}_linux_amd64.tar.gz"
@@ -54,7 +55,8 @@ jobs:
             foreach ($e in $errors) { Write-Host "::error file=$file,line=$($e.Extent.StartLineNumber)::$($e.Message)"; $failed = $true }
           }
           if ($failed) { exit 1 }
-      - name: Desktop entry, WiX sources and Info.plist
+      - name: Desktop entry, Flatpak manifest, WiX sources and Info.plist
         run: |
           desktop-file-validate packaging/linux/sshrr.desktop
+          python3 -c 'import sys, yaml; [yaml.safe_load(open(f)) for f in sys.argv[1:]]' packaging/linux/flatpak/*.yml
           xmllint --noout packaging/macos/Info.plist.in packaging/windows/*.wxs packaging/windows/*.wxl
