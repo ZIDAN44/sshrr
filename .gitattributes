@@ -1,0 +1,11 @@
+# Normalise text to LF in the repository; Windows checkouts may convert it to CRLF...
+* text=auto
+# ...except files that run or are read inside Linux (Git Bash, WSL, Docker, the AppImage), where a
+# carriage return breaks them.
+*.sh text eol=lf
+packaging/linux/AppRun text eol=lf
+testing/sshd/Dockerfile text eol=lf
+testing/sshd/sshd_config text eol=lf
+# Rendered by `cargo xtask icons`; compared byte for byte by `--check`.
+*.png binary
+*.ico binary
