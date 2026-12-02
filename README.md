@@ -11,6 +11,21 @@ A fast, native SSH client for Windows, Linux and macOS, written in Rust with [eg
 
 Not there yet: file transfer (SFTP) and local terminal tabs.
 
+## Install
+
+Each release on GitHub has:
+
+| Platform | File | Notes |
+|---|---|---|
+| Windows x64 / ARM64 | `sshrr-<version>-windows-<arch>.zip` | Portable: unzip and run `sshrr.exe`. Not code-signed yet, so SmartScreen asks on first run. |
+| macOS (Apple silicon and Intel) | `sshrr-<version>-macos-universal.dmg` | Drag sshrr to Applications. Not notarized yet: the first time, right-click › Open. `…-macos-universal.tar.gz` has `sshrr-cli` alone. |
+| Debian, Ubuntu | `sshrr-<version>-linux-<arch>.deb` | `sudo apt install ./sshrr-*.deb` |
+| Fedora, openSUSE, RHEL | `sshrr-<version>-linux-<arch>.rpm` | `sudo dnf install ./sshrr-*.rpm` |
+| Any Linux | `sshrr-<version>-linux-<arch>.AppImage` | `chmod +x` and run; `./sshrr-*.AppImage cli …` runs `sshrr-cli`. |
+
+`SHA256SUMS.txt` lists every file's checksum, and each file has a build provenance attestation:
+`gh attestation verify <file> --repo <owner>/sshrr`. The Linux packages need glibc 2.35 or newer.
+
 ## Build and run
 
 Needs Rust 1.95 or newer.
@@ -41,6 +56,7 @@ FIDO2 keys: the private key never leaves the authenticator, so sshrr signs throu
 sshrr-cli list
 sshrr-cli exec web-1 uptime
 sshrr-cli exec admin@10.0.0.5:2222 "df -h"
+sshrr-cli --version
 ```
 
 `SSHRR_CONFIG_DIR` moves the vault, known hosts, settings and saved window position to another directory.
@@ -62,5 +78,20 @@ testing/sshd/run.sh            # or: powershell -File testing/sshd/run.ps1
 SSHRR_TEST_SSHD=127.0.0.1:2222 SSHRR_TEST_KEYS=target/test-sshd cargo test --workspace
 testing/sshd/run.sh stop
 ```
+
+`cargo deny check` checks dependency licences and advisories (`deny.toml`).
+
+To build the release packages locally (they land in `dist/release/`):
+
+```sh
+packaging/linux/package.sh                 # tar.gz, deb, rpm, AppImage (needs nfpm: packaging/linux/install-nfpm.sh)
+packaging/macos/package.sh                 # universal .dmg and sshrr-cli .tar.gz
+```
+
+```powershell
+./packaging/windows/package.ps1            # portable .zip (-Arch arm64 for ARM64)
+```
+
+Pushing a tag `v<version>` that matches `Cargo.toml` runs `.github/workflows/release.yml`, which builds every package and attaches them to a draft release.
 
 The UI tests save a screenshot of each step to `target/ui-shots/`. `testing/wsl/sshd.sh` starts a similar throwaway server inside WSL on 127.0.0.1:2223 (see the script for usage).

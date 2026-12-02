@@ -58,7 +58,9 @@ Layout (lower crates never depend on higher ones; nothing below `sshrr-ui` depen
 - `crates/sshrr-term` — L0. `Terminal` (VT parser, grid, scrollback, selection, modes), `Screen` snapshots with resolved colours, and `input` (key, text, paste, mouse and focus encoders).
 - `crates/sshrr-ssh` — L1. `ConnectSpec`, `Session::spawn` (PTY shell), `exec`, host-key checking (`client.rs`), login flow (`auth.rs`: none → agent → key/certificate → password → keyboard-interactive, following partial success), agent connection per platform (`agent.rs`). Questions go out as `Event`s with a oneshot reply.
 - `crates/sshrr-ui` — L2. `SshrrApp` (`app.rs`), terminal widget (`terminal_view.rs`), host editor (`editor.rs`), keychain (`keychain.rs`), hosts and known-hosts pages (`vault.rs`), modal questions (`dialogs.rs`), session tabs (`session.rs`), theme tokens (`theme.rs`), drawn icons (`icons.rs`), shared widgets (`widgets.rs`).
-- `apps/sshrr` — the desktop binary. `apps/sshrr-cli` — headless: `list`, `add`, `remove`, `exec`, `known-hosts`.
+- `apps/sshrr` — the desktop binary (`build.rs` embeds the icon and version resources on Windows). `apps/sshrr-cli` — headless: `list`, `add`, `remove`, `exec`, `known-hosts`. Both answer `--version` with `sshrr_core::build_info::version_line` (version and git commit).
+- `xtask` — `cargo xtask icons [--check]` renders `assets/app-icon/` (PNGs and `sshrr.ico`) from `sshrr_ui::app_icon_rgba`; never edit those files by hand. `cargo xtask version` prints the workspace version.
+- `packaging/` — release packaging: `env.sh` (version, `DIST`), `linux/package.sh` (tar.gz, deb and rpm through nfpm, AppImage with pinned tools), `windows/package.ps1` (portable zip), `macos/package.sh` (universal .app in a .dmg). Output goes to `dist/release/`.
 - `testing/sshd` — throwaway OpenSSH server image for tests (users for password, key, encrypted key, CA certificate, key+password 2FA and keyboard-interactive-only). `testing/wsl/sshd.sh` — throwaway sshd inside WSL on 127.0.0.1:2223 that touches no system config.
 
 Checks for the crates you changed:
@@ -67,7 +69,10 @@ Checks for the crates you changed:
 - `cargo clippy --workspace --all-targets -- -D warnings`
 - `cargo test --workspace` (servers skipped)
 - With the test server (`testing/sshd/run.sh`, needs Docker): `SSHRR_TEST_SSHD=127.0.0.1:2222 SSHRR_TEST_KEYS=target/test-sshd cargo test --workspace`. The UI tests write screenshots of each step to `target/ui-shots/`; look at them after UI changes.
-- Linux build from Windows: `docker run --rm -v "<repo>:/src:ro" -v sshrr-linux-target:/target -e CARGO_TARGET_DIR=/target -w /src rust:1 cargo build --workspace` (install the X11/Wayland dev packages listed in `.github/workflows/ci.yml` first). macOS is covered only by CI.
+- `cargo deny check` when you add or update a dependency (licences, advisories, sources; `deny.toml`). An advisory MAY be ignored there only with a reason, and only when no fixed version exists.
+- `cargo xtask icons --check` when you change the app mark (`app_icon.rs`); run `cargo xtask icons` and commit the result.
+- After changing `packaging/` or `.github/`: run the script you changed (`packaging/windows/package.ps1` on Windows; the Linux script in Docker, as below) and the linters from `.github/workflows/packaging-lint.yml` (actionlint, shellcheck).
+- Linux build from Windows: `docker run --rm -v "<repo>:/src:ro" -v sshrr-linux-target:/target -e CARGO_TARGET_DIR=/target -w /src rust:1 cargo build --workspace` (install the X11/Wayland dev packages listed in `.github/workflows/ci.yml` first). For the Linux packages, run `packaging/linux/install-nfpm.sh` and then `packaging/linux/package.sh` in the same container, with `-e DIST=/out` and a writable volume mounted on `/out`. macOS is covered only by CI.
 
 Paths and conventions:
 
@@ -75,6 +80,7 @@ Paths and conventions:
 - Secrets are keyed by `SecretKey` (`host:<id>:password`, `identity:<id>:passphrase`, `identity:<id>:private-key`) under service `sshrr`.
 - UI tests drive `SshrrApp::with_options(cc, AppOptions { memory_secrets: true })` through `egui_kittest`, find widgets by accessible label, and read state through the `#[doc(hidden)]` `test_tabs` / `test_hosts` accessors. Text fields are found with `get_by_role_and_label(Role::TextInput, ..)` and must be clicked before typing.
 - Keyboard: in the terminal Ctrl+C copies when text is selected and sends ^C otherwise; Ctrl+V and Ctrl+Shift+V paste; Shift+PageUp/PageDown/Home/End scroll back; Shift+drag selects inside mouse-aware programs; Ctrl+= and Ctrl+- change the font size. Everywhere: Ctrl+Tab / Ctrl+Shift+Tab cycle tabs, Ctrl+Shift+K finds a host or quick-connects, Ctrl+Shift+N opens a new host. Changing these needs a matching change to the Settings page shortcut table and the README.
+- Releases: bump `[workspace.package] version`, then push the tag `v<version>`; `.github/workflows/release.yml` refuses a tag that doesn't match. Its draft release is published by a maintainer (rule 3: ask before pushing a tag). Actions in workflows are pinned by full commit SHA with a version comment; Dependabot updates them.
 - egui is 0.37: `App::ui(&mut self, ui, frame)`, `egui::Panel::{left,right,top,bottom}`, `egui::Role` (accesskit) for widget roles, `Id::unique`, `Popup::menu`.
 
 Working in this checkout:
