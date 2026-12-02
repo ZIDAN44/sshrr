@@ -148,7 +148,12 @@ impl IdentityEditor {
     pub fn ui(&mut self, ui: &mut Ui, secrets: &SecretStore) -> IdentityAction {
         let mut action = IdentityAction::None;
         ui.horizontal(|ui| {
-            let title = if self.is_new { format!("New {}", self.draft.kind.label()) } else { format!("Edit {}", self.draft.kind.label()) };
+            // Sentence case, like "New host"; "FIDO2" keeps its capitals.
+            let noun = match self.draft.kind {
+                IdentityKind::Fido2 => "FIDO2 key".to_owned(),
+                kind => kind.label().to_lowercase(),
+            };
+            let title = if self.is_new { format!("New {noun}") } else { format!("Edit {noun}") };
             ui.label(RichText::new(title).font(theme::title_font()).color(TOKENS.text));
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                 if icons::icon_button(ui, Icon::Close, 16.0, "Close editor").clicked() {
