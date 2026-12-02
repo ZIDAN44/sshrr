@@ -1,0 +1,51 @@
+# cargo-deny policy: `cargo deny check` (CI: the `deny` job in .github/workflows/ci.yml).
+# Licences follow AGENTS.md rule 19: permissive only; MPL-2.0 for crates used unmodified.
+# No GPL, LGPL or AGPL code is linked.
+
+[graph]
+all-features = true
+
+[licenses]
+confidence-threshold = 0.9
+allow = [
+    "MIT",
+    "Apache-2.0",
+    "Apache-2.0 WITH LLVM-exception",
+    "BSD-2-Clause",
+    "BSD-3-Clause",
+    "ISC",
+    "Zlib",
+    "Unicode-3.0",
+    "BSL-1.0",
+    "MPL-2.0",
+]
+
+# egui's built-in UI fonts (Ubuntu-Light, Hack, emoji icons) carry font licences; they are data
+# bundled unmodified, not linked code.
+[[licenses.exceptions]]
+crate = "epaint_default_fonts"
+allow = ["OFL-1.1", "Ubuntu-font-1.0"]
+
+[licenses.private]
+ignore = true
+
+[bans]
+multiple-versions = "allow"
+wildcards = "deny"
+allow-wildcard-paths = true
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
+
+[advisories]
+yanked = "deny"
+# Unmaintained notices only (no vulnerability, no maintained release to move to). Revisit when
+# the crate that pulls each one moves on.
+ignore = [
+    { id = "RUSTSEC-2026-0543", reason = "chrono unmaintained; pulled by russh-util (russh)" },
+    { id = "RUSTSEC-2026-0192", reason = "ttf-parser unmaintained; winit's Wayland title bar (sctk-adwaita)" },
+    { id = "RUSTSEC-2026-0370", reason = "zvariant unmaintained; zbus (Secret Service keychain, Linux accessibility)" },
+    { id = "RUSTSEC-2026-0371", reason = "zbus_names unmaintained; zbus (Secret Service keychain, Linux accessibility)" },
+    { id = "RUSTSEC-2026-0372", reason = "zvariant_derive unmaintained; zbus (Secret Service keychain, Linux accessibility)" },
+]
