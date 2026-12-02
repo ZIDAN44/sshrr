@@ -47,6 +47,7 @@
           '';
           meta = {
             description = "SSH client with a host vault and a full terminal";
+            homepage = "https://github.com/ZIDAN44/sshrr";
             license = with pkgs.lib.licenses; [ mit asl20 ];
             mainProgram = "sshrr";
             platforms = systems;

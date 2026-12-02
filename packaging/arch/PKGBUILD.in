@@ -6,6 +6,7 @@ pkgname=sshrr
 pkgver=@PKGVER@
 pkgrel=@PKGREL@
 pkgdesc='SSH client with a host vault and a full terminal'
+url='https://github.com/ZIDAN44/sshrr'
 arch=('@ARCH@')
 license=('MIT OR Apache-2.0')
 # The binaries link glibc and libgcc_s; windowing and the GPU are loaded at run time (dlopen).
