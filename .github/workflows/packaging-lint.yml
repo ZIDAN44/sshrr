@@ -54,7 +54,7 @@ jobs:
             foreach ($e in $errors) { Write-Host "::error file=$file,line=$($e.Extent.StartLineNumber)::$($e.Message)"; $failed = $true }
           }
           if ($failed) { exit 1 }
-      - name: Desktop entry and Info.plist
+      - name: Desktop entry, WiX sources and Info.plist
         run: |
           desktop-file-validate packaging/linux/sshrr.desktop
-          xmllint --noout packaging/macos/Info.plist.in
+          xmllint --noout packaging/macos/Info.plist.in packaging/windows/*.wxs packaging/windows/*.wxl

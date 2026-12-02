@@ -1,17 +1,21 @@
 # Build and package sshrr for Windows:
 #
+#   $Dist\sshrr-<version>-windows-<arch>.msi   per-user installer (see sshrr.wxs)
 #   $Dist\sshrr-<version>-windows-<arch>.zip   portable: sshrr.exe, sshrr-cli.exe, readme, licences
 #
-# Usage: ./packaging/windows/package.ps1 [-Arch x64|arm64] [-SkipBuild]
+# Usage: ./packaging/windows/package.ps1 [-Arch x64|arm64] [-SkipBuild] [-SkipMsi]
 #
 # Needs: cargo with the MSVC toolchain (the Windows SDK's rc.exe embeds the icon; the build fails
-# without it here, see apps/sshrr/build.rs). The files are not code-signed yet, so SmartScreen
-# warns on first run. There is no installer (MSI) yet.
+# without it here, see apps/sshrr/build.rs), and for the MSI WiX v5:
+#   dotnet tool install --global wix --version 5.0.2
+#   wix extension add -g WixToolset.UI.wixext/5.0.2 WixToolset.Util.wixext/5.0.2
+# The files are not code-signed yet, so SmartScreen warns on first run.
 [CmdletBinding()]
 param(
     [ValidateSet('x64', 'arm64')]
     [string]$Arch = $(if ($env:PROCESSOR_ARCHITECTURE -eq 'ARM64') { 'arm64' } else { 'x64' }),
-    [switch]$SkipBuild
+    [switch]$SkipBuild,
+    [switch]$SkipMsi
 )
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
@@ -77,6 +81,39 @@ if ($native) {
 $info = (Get-Item (Join-Path $Stage 'sshrr.exe')).VersionInfo
 if ($info.ProductName -ne 'sshrr') { throw 'sshrr.exe has no version resource.' }
 
+# ---- MSI ----------------------------------------------------------------------------------------
+if (-not $SkipMsi) {
+    if (-not (Get-Command wix -ErrorAction SilentlyContinue)) {
+        throw 'wix not found: dotnet tool install --global wix --version 5.0.2 (or pass -SkipMsi).'
+    }
+    # MSI versions are numeric: 1.2.3-rc.1 installs as 1.2.3 and the wizard shows the full one.
+    $MsiVersion = ($Version -split '-')[0]
+    $Banner = Join-Path $Work 'installer-banner.bmp'
+    $Dialog = Join-Path $Work 'installer-dialog.bmp'
+    Push-Location $Root
+    try {
+        cargo xtask installer-art $Banner $Dialog
+        if ($LASTEXITCODE -ne 0) { throw "cargo xtask installer-art failed ($LASTEXITCODE)." }
+    } finally {
+        Pop-Location
+    }
+    $Msi = Join-Path $Dist "$BaseName.msi"
+    wix build (Join-Path $PSScriptRoot 'sshrr.wxs') -arch $Arch `
+        -ext WixToolset.UI.wixext -ext WixToolset.Util.wixext `
+        -culture en-US -loc (Join-Path $PSScriptRoot 'sshrr.en-us.wxl') `
+        -d "Version=$MsiVersion" -d "DisplayVersion=$Version" -d "BinDir=$Stage" `
+        -d "IconPath=$(Join-Path $Root 'assets\app-icon\sshrr.ico')" -d "BannerBmp=$Banner" -d "DialogBmp=$Dialog" `
+        -o $Msi
+    if ($LASTEXITCODE -ne 0) { throw "wix build failed ($LASTEXITCODE)." }
+    # ICE validation (needs the Windows Installer service, which hosted runners have).
+    wix msi validate $Msi -intermediateFolder (Join-Path $Work 'msi-validation')
+    if ($LASTEXITCODE -ne 0) { throw "wix msi validate failed ($LASTEXITCODE)." }
+    # wix writes debug symbols (.wixpdb) next to the MSI; keep them out of the release files.
+    Remove-Item -Force -ErrorAction SilentlyContinue (Join-Path $Dist "$BaseName.wixpdb")
+    Write-Host "wrote $Msi"
+}
+
+# ---- portable zip -------------------------------------------------------------------------------
 $Zip = Join-Path $Dist "$BaseName.zip"
 if (Test-Path $Zip) { Remove-Item -Force $Zip }
 Compress-Archive -Path $Stage -DestinationPath $Zip -CompressionLevel Optimal

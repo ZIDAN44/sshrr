@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Overrides for the setup wizard's WixUI strings, so its pages name the version being installed
+  ([SshrrVersion] is the full version, pre-release tag included, set in sshrr.wxs).
+-->
+<WixLocalization Culture="en-US" xmlns="http://wixtoolset.org/schemas/v4/wxl">
+  <String Id="WelcomeDlgTitle" Value="{\WixUI_Font_Bigger}Welcome to [ProductName] [SshrrVersion]" />
+  <String Id="WelcomeDlgDescription" Value="sshrr is an SSH client with a vault of hosts and keys and a full terminal.&#13;&#10;&#13;&#10;It installs for you only, so no administrator rights are needed. Your hosts, known hosts and saved passwords are kept across upgrades and uninstalls. Click Next to continue." />
+  <String Id="InstallDirDlgTitle" Value="{\WixUI_Font_Title}Choose where to install" />
+  <String Id="InstallDirDlgDescription" Value="Click Next to install to the default folder, or click Change to pick another." />
+  <String Id="SshrrInstallDirNote" Value="sshrr installs for you only, without administrator rights, so pick a folder you can write to (not Program Files). Upgrades install into the same folder, which is also added to your PATH for sshrr-cli." />
+  <String Id="SshrrDesktopShortcut" Value="Create a desktop shortcut" />
+  <String Id="VerifyReadyDlgInstallTitle" Value="{\WixUI_Font_Title}Ready to install [ProductName] [SshrrVersion]" />
+  <String Id="ExitDialogTitle" Value="{\WixUI_Font_Bigger}Completed the [ProductName] [SshrrVersion] Setup Wizard" />
+</WixLocalization>

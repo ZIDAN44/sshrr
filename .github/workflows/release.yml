@@ -120,6 +120,13 @@ jobs:
         run: |
           rustup toolchain install stable --profile minimal --no-self-update --target "$TARGET"
           rustup default stable
+      - name: Install WiX 5.0.2
+        shell: pwsh
+        run: |
+          dotnet tool install --global wix --version 5.0.2
+          if ($LASTEXITCODE -ne 0) { throw 'WiX installation failed.' }
+          wix extension add -g WixToolset.UI.wixext/5.0.2 WixToolset.Util.wixext/5.0.2
+          if ($LASTEXITCODE -ne 0) { throw 'WiX extension installation failed.' }
       - name: Package
         shell: pwsh
         env:

@@ -1,0 +1,166 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  sshrr MSI (WiX Toolset v5.0.2, installed as a dotnet tool, plus
+  `wix extension add -g WixToolset.UI.wixext/5.0.2 WixToolset.Util.wixext/5.0.2`). Built by
+  package.ps1:
+
+    wix build sshrr.wxs -arch x64 -ext WixToolset.UI.wixext -ext WixToolset.Util.wixext
+      -culture en-US -loc sshrr.en-us.wxl -d Version=1.2.3 -d DisplayVersion=1.2.3-rc.1
+      -d BinDir=... -d IconPath=... -d BannerBmp=... -d DialogBmp=... -o out.msi
+
+  Per-user install (no UAC prompt), by default into %LOCALAPPDATA%\Programs\sshrr, with a Start
+  menu shortcut, an optional desktop shortcut, and the folder added to the user's PATH so
+  `sshrr-cli` works in a terminal. The vault, known hosts and keychain entries are the user's data
+  and are never touched by install, upgrade or uninstall.
+
+  The wizard: Welcome; a folder page with a "Create a desktop shortcut" box; Ready; progress; and
+  Finish with a ticked "Launch sshrr" box. No licence page (MIT OR Apache-2.0: nothing to accept).
+  The folder and the shortcut choice are recorded under HKCU so an upgrade lands in the same place
+  and keeps the choice. `msiexec /i sshrr.msi /qn` installs silently with the defaults;
+  INSTALLFOLDER=... and INSTALLDESKTOPSHORTCUT=0|1 override them.
+
+  Per-user packages can't key a component on a file (ICE38), so each component is keyed on an HKCU
+  value, and the folders we create are removed on uninstall (ICE64).
+-->
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs"
+     xmlns:ui="http://wixtoolset.org/schemas/v4/wxs/ui">
+  <Package
+      Name="sshrr"
+      Manufacturer="sshrr contributors"
+      Version="$(var.Version)"
+      UpgradeCode="A93CBFE1-2822-40D0-824E-0AF181BD8CFF"
+      Scope="perUser"
+      Compressed="yes"
+      Language="1033">
+    <SummaryInformation Description="sshrr: SSH client with a host vault and a full terminal" Manufacturer="sshrr contributors" />
+    <!-- MSI versions are numeric, so 1.2.3-rc.1 and 1.2.3-rc.2 are both 1.2.3: allow same-version
+         upgrades so successive pre-releases replace each other. -->
+    <MajorUpgrade AllowSameVersionUpgrades="yes" DowngradeErrorMessage="A newer version of sshrr is already installed." />
+    <MediaTemplate EmbedCab="yes" CompressionLevel="high" />
+
+    <!-- The Apps & features icon only (MSI caches it per ProductCode, which every upgrade changes);
+         the shortcuts use the icon embedded in sshrr.exe, which survives upgrades. -->
+    <Icon Id="SshrrIcon.exe" SourceFile="$(var.IconPath)" />
+    <Property Id="ARPPRODUCTICON" Value="SshrrIcon.exe" />
+
+    <StandardDirectory Id="LocalAppDataFolder">
+      <Directory Id="LocalProgramsFolder" Name="Programs">
+        <Directory Id="INSTALLFOLDER" Name="sshrr" />
+      </Directory>
+    </StandardDirectory>
+    <StandardDirectory Id="ProgramMenuFolder" />
+    <StandardDirectory Id="DesktopFolder" />
+
+    <!-- An upgrade installs where the user put the previous version. -->
+    <Property Id="INSTALLFOLDER" Secure="yes" />
+    <Property Id="PREVIOUSINSTALLFOLDER" Secure="yes">
+      <RegistrySearch Id="PreviousInstallFolder" Root="HKCU" Key="Software\sshrr" Name="InstallDir" Type="raw" />
+    </Property>
+    <SetProperty Id="INSTALLFOLDER" Action="SshrrRestoreFolder" Value="[PREVIOUSINSTALLFOLDER]"
+        Before="CostInitialize" Sequence="both" Condition="PREVIOUSINSTALLFOLDER AND NOT INSTALLFOLDER" />
+
+    <!-- The desktop shortcut box starts ticked on a first install; an upgrade keeps the last choice.
+         A value on the command line wins. -->
+    <Property Id="PREVIOUSDESKTOPSHORTCUT">
+      <RegistrySearch Id="PreviousDesktopShortcut" Root="HKCU" Key="Software\sshrr" Name="DesktopShortcutChoice" Type="raw" />
+    </Property>
+    <SetProperty Id="INSTALLDESKTOPSHORTCUT" Value="1" After="AppSearch" Sequence="first"
+        Condition="NOT INSTALLDESKTOPSHORTCUT AND (NOT PREVIOUSDESKTOPSHORTCUT OR PREVIOUSDESKTOPSHORTCUT = &quot;1&quot;)" />
+    <!-- Recorded as 1 or 0 (an unticked box leaves the property empty), for the next upgrade. -->
+    <SetProperty Id="DESKTOPSHORTCUTCHOICE" Action="SshrrRememberNoDesktopShortcut" Value="0" Before="InstallInitialize" Sequence="execute"
+        Condition="NOT (INSTALLDESKTOPSHORTCUT = &quot;1&quot;)" />
+    <SetProperty Id="DESKTOPSHORTCUTCHOICE" Action="SshrrRememberDesktopShortcut" Value="1" Before="InstallInitialize" Sequence="execute"
+        Condition="INSTALLDESKTOPSHORTCUT = &quot;1&quot;" />
+
+    <Feature Id="Main" Title="sshrr" Level="1">
+      <ComponentGroupRef Id="SshrrFiles" />
+    </Feature>
+
+    <!-- WixUI_InstallDir without its licence page, with our folder page (the stock one plus the
+         desktop shortcut box) in place of the stock one. A later NewDialog on the same button wins. -->
+    <ui:WixUI Id="WixUI_InstallDir" InstallDirectory="INSTALLFOLDER" />
+    <UI>
+      <Publish Dialog="WelcomeDlg" Control="Next" Event="NewDialog" Value="SshrrInstallDirDlg" Order="2" Condition="NOT Installed" />
+      <Publish Dialog="VerifyReadyDlg" Control="Back" Event="NewDialog" Value="SshrrInstallDirDlg" Order="2" Condition="NOT Installed" />
+      <Publish Dialog="ExitDialog" Control="Finish" Event="DoAction" Value="LaunchSshrr"
+          Condition="WIXUI_EXITDIALOGOPTIONALCHECKBOX = 1 AND NOT Installed" />
+
+      <Dialog Id="SshrrInstallDirDlg" Width="370" Height="270" Title="!(loc.InstallDirDlg_Title)">
+        <Control Id="Next" Type="PushButton" X="236" Y="243" Width="56" Height="17" Default="yes" Text="!(loc.WixUINext)">
+          <Publish Event="SetTargetPath" Value="[WIXUI_INSTALLDIR]" Order="1" />
+          <Publish Event="DoAction" Value="WixUIValidatePath_$(sys.BUILDARCHSHORT)" Order="2" Condition="NOT WIXUI_DONTVALIDATEPATH" />
+          <Publish Event="SpawnDialog" Value="InvalidDirDlg" Order="3" Condition="NOT WIXUI_DONTVALIDATEPATH AND WIXUI_INSTALLDIR_VALID&lt;&gt;&quot;1&quot;" />
+          <Publish Event="NewDialog" Value="VerifyReadyDlg" Order="4" Condition="WIXUI_DONTVALIDATEPATH OR WIXUI_INSTALLDIR_VALID=&quot;1&quot;" />
+        </Control>
+        <Control Id="Back" Type="PushButton" X="180" Y="243" Width="56" Height="17" Text="!(loc.WixUIBack)">
+          <Publish Event="NewDialog" Value="WelcomeDlg" />
+        </Control>
+        <Control Id="Cancel" Type="PushButton" X="304" Y="243" Width="56" Height="17" Cancel="yes" Text="!(loc.WixUICancel)">
+          <Publish Event="SpawnDialog" Value="CancelDlg" />
+        </Control>
+
+        <Control Id="Description" Type="Text" X="25" Y="23" Width="280" Height="15" Transparent="yes" NoPrefix="yes" Text="!(loc.InstallDirDlgDescription)" />
+        <Control Id="Title" Type="Text" X="15" Y="6" Width="200" Height="15" Transparent="yes" NoPrefix="yes" Text="!(loc.InstallDirDlgTitle)" />
+        <Control Id="BannerBitmap" Type="Bitmap" X="0" Y="0" Width="370" Height="44" TabSkip="no" Text="!(loc.InstallDirDlgBannerBitmap)" />
+        <Control Id="BannerLine" Type="Line" X="0" Y="44" Width="370" Height="0" />
+        <Control Id="BottomLine" Type="Line" X="0" Y="234" Width="370" Height="0" />
+
+        <Control Id="FolderLabel" Type="Text" X="20" Y="60" Width="290" Height="30" NoPrefix="yes" Text="!(loc.InstallDirDlgFolderLabel)" />
+        <Control Id="Folder" Type="PathEdit" X="20" Y="100" Width="320" Height="18" Property="WIXUI_INSTALLDIR" Indirect="yes" />
+        <Control Id="ChangeFolder" Type="PushButton" X="20" Y="120" Width="56" Height="17" Text="!(loc.InstallDirDlgChange)">
+          <Publish Property="_BrowseProperty" Value="[WIXUI_INSTALLDIR]" Order="1" />
+          <Publish Event="SpawnDialog" Value="BrowseDlg" Order="2" />
+        </Control>
+        <Control Id="PerUserNote" Type="Text" X="20" Y="146" Width="330" Height="34" NoPrefix="yes" Text="!(loc.SshrrInstallDirNote)" />
+
+        <Control Id="DesktopShortcut" Type="CheckBox" X="20" Y="190" Width="330" Height="17" Property="INSTALLDESKTOPSHORTCUT" CheckBoxValue="1" Text="!(loc.SshrrDesktopShortcut)" />
+      </Dialog>
+    </UI>
+    <!-- Drawn from the app mark by `cargo xtask installer-art` (package.ps1). -->
+    <WixVariable Id="WixUIBannerBmp" Value="$(var.BannerBmp)" />
+    <WixVariable Id="WixUIDialogBmp" Value="$(var.DialogBmp)" />
+
+    <!-- The full version, pre-release tag included, shown on the wizard's pages (sshrr.en-us.wxl). -->
+    <Property Id="SshrrVersion" Value="$(var.DisplayVersion)" />
+
+    <Property Id="WIXUI_EXITDIALOGOPTIONALTEXT" Value="sshrr $(var.DisplayVersion) is installed. Open it from the Start menu, or run sshrr-cli in a new terminal." />
+    <Property Id="WIXUI_EXITDIALOGOPTIONALCHECKBOXTEXT" Value="Launch sshrr" />
+    <Property Id="WIXUI_EXITDIALOGOPTIONALCHECKBOX" Value="1" />
+    <Property Id="WixShellExecTarget" Value="[#SshrrExe]" />
+    <!-- Runs in the wizard's own process, so sshrr starts as the user. -->
+    <CustomAction Id="LaunchSshrr" BinaryRef="Wix4UtilCA_$(sys.BUILDARCHSHORT)" DllEntry="WixShellExec" Impersonate="yes" Return="ignore" />
+  </Package>
+
+  <Fragment>
+    <ComponentGroup Id="SshrrFiles">
+      <Component Id="SshrrApp" Directory="INSTALLFOLDER" Guid="F7B46425-9B9C-4851-B030-70C064830BBB">
+        <File Id="SshrrExe" Source="$(var.BinDir)\sshrr.exe" KeyPath="no" />
+        <File Id="SshrrCliExe" Source="$(var.BinDir)\sshrr-cli.exe" KeyPath="no" />
+        <File Id="SshrrReadme" Source="$(var.BinDir)\README.md" KeyPath="no" />
+        <File Id="SshrrLicenseMit" Source="$(var.BinDir)\LICENSE-MIT" KeyPath="no" />
+        <File Id="SshrrLicenseApache" Source="$(var.BinDir)\LICENSE-APACHE" KeyPath="no" />
+        <RegistryValue Root="HKCU" Key="Software\sshrr" Name="InstallDir" Value="[INSTALLFOLDER]" Type="string" KeyPath="yes" />
+        <RegistryValue Root="HKCU" Key="Software\sshrr" Name="DesktopShortcutChoice" Value="[DESKTOPSHORTCUTCHOICE]" Type="string" />
+        <!-- Win+R "sshrr". -->
+        <RegistryValue Root="HKCU" Key="Software\Microsoft\Windows\CurrentVersion\App Paths\sshrr.exe" Value="[#SshrrExe]" Type="string" />
+        <!-- `sshrr-cli` in new terminals. Removed again on uninstall. -->
+        <Environment Id="SshrrPath" Name="PATH" Value="[INSTALLFOLDER]" Action="set" Part="last" System="no" Permanent="no" />
+        <RemoveFolder Id="RemoveInstallFolder" Directory="INSTALLFOLDER" On="uninstall" />
+        <RemoveFolder Id="RemoveLocalProgramsFolder" Directory="LocalProgramsFolder" On="uninstall" />
+      </Component>
+
+      <Component Id="SshrrStartMenuShortcut" Directory="ProgramMenuFolder" Guid="98551861-667B-4AD2-99D6-2B04487D6732">
+        <Shortcut Id="StartMenuShortcut" Name="sshrr" Description="SSH client with a host vault and a full terminal"
+            Target="[#SshrrExe]" WorkingDirectory="INSTALLFOLDER" />
+        <RegistryValue Root="HKCU" Key="Software\sshrr" Name="StartMenuShortcut" Value="1" Type="integer" KeyPath="yes" />
+      </Component>
+
+      <Component Id="SshrrDesktopShortcut" Directory="DesktopFolder" Guid="510B2DB6-8C7E-4A7D-8649-BA4F738F9E46"
+          Condition="INSTALLDESKTOPSHORTCUT = &quot;1&quot;">
+        <Shortcut Id="DesktopShortcut" Name="sshrr" Description="SSH client with a host vault and a full terminal"
+            Target="[#SshrrExe]" WorkingDirectory="INSTALLFOLDER" />
+        <RegistryValue Root="HKCU" Key="Software\sshrr" Name="DesktopShortcut" Value="1" Type="integer" KeyPath="yes" />
+      </Component>
+    </ComponentGroup>
+  </Fragment>
+</Wix>
