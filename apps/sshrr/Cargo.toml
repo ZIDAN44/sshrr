@@ -16,3 +16,7 @@ sshrr-core.workspace = true
 eframe = { workspace = true, features = ["persistence"] }
 env_logger.workspace = true
 egui.workspace = true
+
+[build-dependencies]
+# Icon and version resources in sshrr.exe (build.rs; Windows targets only).
+winresource = "0.1"
