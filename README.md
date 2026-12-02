@@ -8,12 +8,13 @@ A fast, native SSH client for Windows, Linux and macOS, written in Rust with [eg
 - **Host key verification** with first-use trust, fingerprint display, and a loud warning when a key changes. Keys already in `~/.ssh/known_hosts` are trusted.
 - **A real terminal**: xterm-256color and truecolor, alternate screen, mouse reporting, bracketed paste, scrollback, selection and copy, window titles, wide characters and IME — vim, htop, tmux, mc, less and friends work.
 - **Tabs**, quick connect (`user@host:port` in the search box), reconnect, and a headless `sshrr-cli`.
+- **Updates from GitHub releases**: sshrr tells you when a new version is out, downloads it when you say so, checks it against the release's checksums and installs it the way you installed sshrr ([docs/updates.md](docs/updates.md)).
 
 Not there yet: file transfer (SFTP) and local terminal tabs.
 
 ## Install
 
-Each release on GitHub has:
+Each [release on GitHub](https://github.com/ZIDAN44/sshrr/releases) has:
 
 | Platform | File | Notes |
 |---|---|---|
@@ -27,7 +28,7 @@ Each release on GitHub has:
 | Any Linux | `sshrr-<version>-linux-<arch>.AppImage` | `chmod +x` and run; `./sshrr-*.AppImage cli …` runs `sshrr-cli`. |
 | Any Linux | `sshrr-<version>-linux-<arch>.tar.gz` | `bin/` and `share/`, to copy under `/usr/local` or `~/.local`. |
 | FreeBSD x86_64 | `sshrr-<version>-freebsd-x86_64.tar.gz` | `pkg install libxkbcommon wayland libX11 libXcursor libXi libxcb mesa-libs vulkan-loader`, then `tar -xzf … --strip-components 1 -C /usr/local`. |
-| Nix | `flake.nix` | `nix run github:<owner>/sshrr`, or `nix profile install`. |
+| Nix | `flake.nix` | `nix run github:ZIDAN44/sshrr`, or `nix profile install`. |
 
 Linux files come for x86_64 and aarch64; riscv64 gets the deb, rpm, tar.gz and Arch package (no
 AppImage or Flatpak). The Linux packages need glibc 2.35 or newer (riscv64: 2.39), and the FreeBSD
@@ -35,7 +36,12 @@ build is made on FreeBSD 15.1. The Windows and macOS files are not code-signed y
 and Gatekeeper ask on first run.
 
 `SHA256SUMS.txt` lists every file's checksum, and each file has a build provenance attestation:
-`gh attestation verify <file> --repo <owner>/sshrr`.
+`gh attestation verify <file> --repo ZIDAN44/sshrr`.
+
+To update, keep **Settings › Updates › Check for updates automatically** on (or run
+`sshrr-cli update`). The MSI, the zip, the macOS app, the AppImage, the deb, rpm and Arch packages,
+the Linux tarball and the Flatpak bundle update in place; Nix and FreeBSD copies update the way
+they were installed. [docs/updates.md](docs/updates.md) explains what is checked and trusted.
 
 There is no browser version: SSH needs raw TCP connections, which web pages cannot open.
 
@@ -69,10 +75,11 @@ FIDO2 keys: the private key never leaves the authenticator, so sshrr signs throu
 sshrr-cli list
 sshrr-cli exec web-1 uptime
 sshrr-cli exec admin@10.0.0.5:2222 "df -h"
+sshrr-cli update --check
 sshrr-cli --version
 ```
 
-`SSHRR_CONFIG_DIR` moves the vault, known hosts, settings and saved window position to another directory.
+`SSHRR_CONFIG_DIR` moves the vault, known hosts, settings, saved window position and downloaded updates to another directory. `SSHRR_NO_AUTO_UPDATE=1` turns off the scheduled update checks.
 
 ## Development
 
@@ -109,6 +116,6 @@ nix build                                  # the flake
 ./packaging/windows/package.ps1            # .msi and portable .zip (-Arch arm64 for ARM64; needs WiX 5, see the script)
 ```
 
-Pushing a tag `v<version>` that matches `Cargo.toml` runs `.github/workflows/release.yml`, which builds every package and attaches them to a draft release.
+Pushing a tag `v<version>` that matches `Cargo.toml` runs `.github/workflows/release.yml`, which builds every package, writes `SHA256SUMS.txt` (signed once the release key is set up, see [docs/updates.md](docs/updates.md)) and attaches them to a draft release. Copies of sshrr see the release once a maintainer publishes it.
 
 The UI tests save a screenshot of each step to `target/ui-shots/`. `testing/wsl/sshd.sh` starts a similar throwaway server inside WSL on 127.0.0.1:2223 (see the script for usage).

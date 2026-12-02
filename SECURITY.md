@@ -20,7 +20,8 @@ advisory unless you'd rather not be named.
 
 ## Supported versions
 
-Fixes go into `main` and ship in the next release. Older releases don't get backported fixes.
+Fixes go into `main` and ship in the next release. Older releases don't get backported fixes;
+sshrr offers the new release under Settings › Updates (see [docs/updates.md](docs/updates.md)).
 
 ## Scope
 
@@ -32,4 +33,7 @@ In scope, for example:
 - a server or remote program reading the local clipboard, injecting input through a paste, or
   otherwise escaping the terminal;
 - sshrr changing files under `~/.ssh`;
+- the updater installing a file that isn't the release's own: one from another site or release,
+  one whose checksum doesn't match, or (once sshrr has a release key) one whose checksums aren't
+  signed with it for that release;
 - a vulnerable dependency that sshrr actually uses (`cargo deny check` runs in CI).
