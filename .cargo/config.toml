@@ -1,0 +1,3 @@
+[alias]
+# Repository tasks (xtask/src/main.rs): `cargo xtask icons`, `cargo xtask version`.
+xtask = "run --quiet --locked -p xtask --"
