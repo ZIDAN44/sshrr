@@ -17,14 +17,27 @@ Each release on GitHub has:
 
 | Platform | File | Notes |
 |---|---|---|
-| Windows x64 / ARM64 | `sshrr-<version>-windows-<arch>.zip` | Portable: unzip and run `sshrr.exe`. Not code-signed yet, so SmartScreen asks on first run. |
+| Windows x64 / ARM64 | `sshrr-<version>-windows-<arch>.msi` | Installer for your account only (no administrator rights): Start menu entry, optional desktop shortcut, and `sshrr-cli` on your PATH. Upgrades keep your folder; uninstalling leaves your hosts and saved passwords alone. Silent: `msiexec /i sshrr-….msi /qn`. |
+| Windows x64 / ARM64 | `sshrr-<version>-windows-<arch>.zip` | Portable: unzip and run `sshrr.exe`. |
 | macOS (Apple silicon and Intel) | `sshrr-<version>-macos-universal.dmg` | Drag sshrr to Applications. Not notarized yet: the first time, right-click › Open. `…-macos-universal.tar.gz` has `sshrr-cli` alone. |
 | Debian, Ubuntu | `sshrr-<version>-linux-<arch>.deb` | `sudo apt install ./sshrr-*.deb` |
 | Fedora, openSUSE, RHEL | `sshrr-<version>-linux-<arch>.rpm` | `sudo dnf install ./sshrr-*.rpm` |
+| Arch Linux | `sshrr-<version>-linux-<arch>.pkg.tar.zst` | `sudo pacman -U sshrr-*.pkg.tar.zst` |
+| Any Linux (sandboxed) | `sshrr-<version>-linux-<arch>.flatpak` | `flatpak install --user sshrr-*.flatpak`. Sees `~/.ssh` read-only and your SSH agent; its vault lives in `~/.var/app/dev.sshrr.sshrr`. |
 | Any Linux | `sshrr-<version>-linux-<arch>.AppImage` | `chmod +x` and run; `./sshrr-*.AppImage cli …` runs `sshrr-cli`. |
+| Any Linux | `sshrr-<version>-linux-<arch>.tar.gz` | `bin/` and `share/`, to copy under `/usr/local` or `~/.local`. |
+| FreeBSD x86_64 | `sshrr-<version>-freebsd-x86_64.tar.gz` | `pkg install libxkbcommon wayland libX11 libXcursor libXi libxcb mesa-libs vulkan-loader`, then `tar -xzf … --strip-components 1 -C /usr/local`. |
+| Nix | `flake.nix` | `nix run github:<owner>/sshrr`, or `nix profile install`. |
+
+Linux files come for x86_64 and aarch64; riscv64 gets the deb, rpm, tar.gz and Arch package (no
+AppImage or Flatpak). The Linux packages need glibc 2.35 or newer (riscv64: 2.39), and the FreeBSD
+build is made on FreeBSD 15.1. The Windows and macOS files are not code-signed yet, so SmartScreen
+and Gatekeeper ask on first run.
 
 `SHA256SUMS.txt` lists every file's checksum, and each file has a build provenance attestation:
-`gh attestation verify <file> --repo <owner>/sshrr`. The Linux packages need glibc 2.35 or newer.
+`gh attestation verify <file> --repo <owner>/sshrr`.
+
+There is no browser version: SSH needs raw TCP connections, which web pages cannot open.
 
 ## Build and run
 
@@ -85,11 +98,15 @@ To build the release packages locally (they land in `dist/release/`):
 
 ```sh
 packaging/linux/package.sh                 # tar.gz, deb, rpm, AppImage (needs nfpm: packaging/linux/install-nfpm.sh)
+packaging/linux/flatpak-bundle.sh          # .flatpak from the tar.gz (needs flatpak-builder)
+packaging/arch/package.sh dist/release/sshrr-<version>-linux-x86_64.tar.gz   # Arch package (needs makepkg)
+packaging/freebsd/package.sh               # on FreeBSD
 packaging/macos/package.sh                 # universal .dmg and sshrr-cli .tar.gz
+nix build                                  # the flake
 ```
 
 ```powershell
-./packaging/windows/package.ps1            # portable .zip (-Arch arm64 for ARM64)
+./packaging/windows/package.ps1            # .msi and portable .zip (-Arch arm64 for ARM64; needs WiX 5, see the script)
 ```
 
 Pushing a tag `v<version>` that matches `Cargo.toml` runs `.github/workflows/release.yml`, which builds every package and attaches them to a draft release.
