@@ -6,9 +6,9 @@ name: Packaging lint
 on:
   push:
     branches: [main]
-    paths: [".github/**", "packaging/**", "testing/**/*.sh"]
+    paths: [".github/**", "packaging/**", "testing/**/*.sh", "flake.nix"]
   pull_request:
-    paths: [".github/**", "packaging/**", "testing/**/*.sh"]
+    paths: [".github/**", "packaging/**", "testing/**/*.sh", "flake.nix"]
   workflow_dispatch:
 
 permissions:
