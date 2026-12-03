@@ -23,7 +23,7 @@ log.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 # Same parser and version egui uses: system fonts are validated before egui sees them.
-skrifa = { version = "0.44", default-features = false, features = ["std"] }
+skrifa = { version = "0.50", default-features = false, features = ["std"] }
 
 [dev-dependencies]
 egui_kittest = { version = "0.37", features = ["eframe", "wgpu", "snapshot"] }
