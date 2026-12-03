@@ -65,6 +65,10 @@ jobs:
       - name: App icons match the renderer
         if: runner.os == 'Linux'
         run: cargo xtask icons --check
+      # CHANGELOG.md always has the section for the version in Cargo.toml: tagging releases it.
+      - name: Changelog has this version
+        if: runner.os == 'Linux'
+        run: packaging/release-notes.sh "$(cargo xtask version)" >/dev/null
       - name: Lockfile unchanged
         shell: bash
         run: git diff --exit-code -- Cargo.lock

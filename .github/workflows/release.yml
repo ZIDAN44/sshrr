@@ -49,6 +49,10 @@ jobs:
             echo "::error::tag $REF_NAME does not match Cargo.toml version $VERSION (expected v$VERSION)"
             exit 1
           fi
+          # A release needs its notes: CHANGELOG.md's section for this version.
+          if [[ "$REF_TYPE" == tag ]]; then
+            packaging/release-notes.sh "$VERSION" >/dev/null
+          fi
           echo "version=$VERSION" >>"$GITHUB_OUTPUT"
           if [[ "$VERSION" == *-* ]]; then echo "prerelease=true" >>"$GITHUB_OUTPUT"; else echo "prerelease=false" >>"$GITHUB_OUTPUT"; fi
 
@@ -324,7 +328,10 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          sparse-checkout: crates/sshrr-update/src/sums.rs
+          sparse-checkout: |
+            crates/sshrr-update/src/sums.rs
+            packaging/release-notes.sh
+            CHANGELOG.md
           sparse-checkout-cone-mode: false
           path: src
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -373,7 +380,9 @@ jobs:
           PRERELEASE: ${{ needs.version.outputs.prerelease }}
         working-directory: dist
         run: |
-          args=(--draft --verify-tag --title "sshrr $VERSION" --generate-notes)
+          # CHANGELOG.md's section first, then GitHub's list of merged pull requests and contributors.
+          ../src/packaging/release-notes.sh "$VERSION" ../src/CHANGELOG.md >"$RUNNER_TEMP/notes.md"
+          args=(--draft --verify-tag --title "sshrr $VERSION" --notes-file "$RUNNER_TEMP/notes.md" --generate-notes)
           if [[ "$PRERELEASE" == true ]]; then args+=(--prerelease); fi
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" --clobber -- *
