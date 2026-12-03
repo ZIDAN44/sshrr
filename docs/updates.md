@@ -43,19 +43,17 @@ GitHub's HTTPS answer decides which releases exist. A file is downloaded only fr
 that lists it, and only from `https://github.com/ZIDAN44/sshrr/releases/download/<tag>/<name>`.
 Redirects must stay on HTTPS.
 
-The SHA-256 a download must have comes from GitHub's own record of the file (the asset's
-`digest`). When GitHub has none, it comes from the release's `SHA256SUMS.txt`, which
-`.github/workflows/release.yml` writes.
+Every release carries `SHA256SUMS.txt`, written by `.github/workflows/release.yml`, and
+`SHA256SUMS.txt.minisig`, its minisign signature by the project's release key (key ID
+`204A2FEE1A5585D9`, listed in `sums::KEYS`). Before a download is kept, sshrr checks that:
 
-sshrr is built with the project's minisign public key in `sums::KEYS` (key ID
-`204A2FEE1A5585D9`), so it also requires
-`SHA256SUMS.txt.minisig`: a signature by that key whose trusted comment is `sshrr <tag>`. The
-file must be listed in those signed checksums. Then a release uploaded by someone who has
-access to the repository but not the key isn't installed. A signature from an older release
-can't be reused, because the trusted comment names the release it was made for.
+- the signature is by that key, and its trusted comment is `sshrr <tag>` for this very release,
+  so a signature from an older release can't be reused;
+- the file is listed in those signed checksums, with the SHA-256 it has;
+- GitHub's own record of the file (the asset's `digest`), when there is one, agrees.
 
-Copies built before the key was added (0.1.0) only hold downloads to GitHub's record. They
-require signatures from the first update that carries the key.
+So a release uploaded by someone who has access to the repository but not the key isn't
+installed. Every sshrr release, from 0.1.0 on, has this key built in.
 
 ## Setting up the release key
 

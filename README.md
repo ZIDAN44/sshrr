@@ -1,14 +1,43 @@
 # sshrr
 
-A fast, native SSH client for Windows, Linux and macOS, written in Rust with [egui](https://github.com/emilk/egui).
+[![CI](https://github.com/ZIDAN44/sshrr/actions/workflows/ci.yml/badge.svg)](https://github.com/ZIDAN44/sshrr/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/ZIDAN44/sshrr?include_prereleases&sort=semver)](https://github.com/ZIDAN44/sshrr/releases)
+[![Licence: MIT or Apache-2.0](https://img.shields.io/badge/licence-MIT%20or%20Apache--2.0-blue)](#licence)
 
-- **Vault** of hosts with labels, nested groups, tags, per-host Backspace mode, terminal type, startup command and keep-alive.
-- **Every common login method**: password, keyboard-interactive (one-time codes), private keys (OpenSSH, PEM, PKCS#8, PuTTY `.ppk`, encrypted or not), OpenSSH certificates, the SSH agent (ssh-agent, the Windows OpenSSH agent, Pageant) and FIDO2 security keys through the agent. Servers that need two methods (`AuthenticationMethods publickey,password`) just work.
-- **Secrets in the OS keychain** (Windows Credential Manager, macOS Keychain, Secret Service on Linux) — never in the vault file.
-- **Host key verification** with first-use trust, fingerprint display, and a loud warning when a key changes. Keys already in `~/.ssh/known_hosts` are trusted.
-- **A real terminal**: xterm-256color and truecolor, alternate screen, mouse reporting, bracketed paste, scrollback, selection and copy, window titles, wide characters and IME — vim, htop, tmux, mc, less and friends work.
-- **Tabs**, quick connect (`user@host:port` in the search box), reconnect, and a headless `sshrr-cli`.
-- **Updates from GitHub releases**: sshrr tells you when a new version is out, downloads it when you say so, checks it against the release's checksums and installs it the way you installed sshrr ([docs/updates.md](docs/updates.md)).
+A fast, native SSH client for Windows, macOS, Linux and FreeBSD. Keep your hosts and keys in
+one vault, log in with whatever your servers ask for, and work in a full terminal that runs vim,
+tmux and htop. Written in Rust with [egui](https://github.com/emilk/egui); no web view.
+
+![The hosts vault: hosts sorted into groups, with tags and a search box that also connects to user@host:port](docs/images/vault.png)
+
+## Features
+
+- **Vault** of hosts with labels, nested groups and tags. Each host can set its own port, user,
+  Backspace key, terminal type, startup command and keep-alive.
+- **Every common way to log in**: passwords; keyboard-interactive prompts for one-time codes;
+  private keys in OpenSSH, PEM, PKCS#8 or PuTTY `.ppk` format, encrypted or not; OpenSSH
+  certificates; the SSH agent (ssh-agent, the Windows OpenSSH agent, Pageant); and FIDO2 security
+  keys through the agent. Servers that ask for two methods (`AuthenticationMethods
+  publickey,password`) work too.
+- **Secrets in the system keychain** (Windows Credential Manager, macOS Keychain, Secret Service
+  on Linux), never in the vault file.
+- **Host key checks**: a new server's fingerprint is shown before you trust it, and a changed key
+  is flagged as a possible attack, with refusing as the default. Keys already in
+  `~/.ssh/known_hosts` are trusted; sshrr never writes to `~/.ssh`.
+- **A full terminal**: xterm-256color and truecolor, the alternate screen, mouse reporting,
+  bracketed paste, scrollback, selection and copy, window titles, wide characters and IME input.
+  A remote program can't read your clipboard.
+- **Tabs**, quick connect (type `user@host:port` in the search box), reconnect with Enter, and
+  keyboard shortcuts for everything.
+- **Updates from GitHub releases**: sshrr tells you when a new version is out, downloads it when
+  you say so, checks it against the release's signed checksums and installs it the way you
+  installed sshrr ([docs/updates.md](docs/updates.md)).
+- **`sshrr-cli`** for scripts: list, add and remove hosts, run commands, manage known hosts and
+  update.
+
+| Editing a host | htop in a session |
+|---|---|
+| ![The host editor beside the vault: address, label, group, tags, Backspace key, port and credentials](docs/images/host-editor.png) | ![A terminal tab running htop on a server, with the connection status bar below](docs/images/terminal.png) |
 
 Not there yet: file transfer (SFTP) and local terminal tabs.
 
@@ -119,3 +148,27 @@ nix build                                  # the flake
 Pushing a tag `v<version>` that matches `Cargo.toml` runs `.github/workflows/release.yml`, which builds every package, writes `SHA256SUMS.txt` (signed with the project's release key, see [docs/updates.md](docs/updates.md)) and attaches them to a draft release. Copies of sshrr see the release once a maintainer publishes it.
 
 The UI tests save a screenshot of each step to `target/ui-shots/`. `testing/wsl/sshd.sh` starts a similar throwaway server inside WSL on 127.0.0.1:2223 (see the script for usage).
+
+`cargo xtask screenshots` renders the pictures in this README and the repository's social preview
+into `docs/images/`, from a made-up vault (documentation-only addresses). With the test server
+running and `SSHRR_TEST_SSHD` set, it also takes the terminal picture.
+
+## Contributing
+
+Bug reports and pull requests are welcome on [GitHub](https://github.com/ZIDAN44/sshrr/issues).
+A pull request should do one thing, pass the checks above, and add a line to the top section of
+[CHANGELOG.md](CHANGELOG.md) when users will notice the change. [AGENTS.md](AGENTS.md) has the
+project's rules, which apply to people as much as to coding agents.
+
+Please report security problems privately, as [SECURITY.md](SECURITY.md) explains, not in a
+public issue.
+
+## Changes
+
+[CHANGELOG.md](CHANGELOG.md) lists what changed in each release.
+
+## Licence
+
+sshrr is licensed under either of [Apache License 2.0](LICENSE-APACHE) or [MIT](LICENSE-MIT), at
+your option. Unless you say otherwise, any contribution you submit for inclusion in sshrr is
+licensed the same way, without any additional terms or conditions.

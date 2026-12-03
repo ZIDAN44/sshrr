@@ -34,6 +34,6 @@ In scope, for example:
   otherwise escaping the terminal;
 - sshrr changing files under `~/.ssh`;
 - the updater installing a file that isn't the release's own: one from another site or release,
-  one whose checksum doesn't match, or (once sshrr has a release key) one whose checksums aren't
-  signed with it for that release;
+  one whose checksum doesn't match, or one whose checksums aren't signed with the project's release
+  key for that release;
 - a vulnerable dependency that sshrr actually uses (`cargo deny check` runs in CI).
