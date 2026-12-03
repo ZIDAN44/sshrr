@@ -6501,8 +6501,12 @@ name = "xtask"
 version = "0.1.0"
 dependencies = [
  "anyhow",
+ "egui",
+ "egui_kittest",
  "png",
+ "sshrr-core",
  "sshrr-ui",
+ "uuid",
 ]
 
 [[package]]

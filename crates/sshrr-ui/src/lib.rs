@@ -18,6 +18,13 @@ mod widgets;
 pub use app::{AppOptions, SshrrApp};
 pub use app_icon::app_icon_rgba;
 
+/// sshrr's fonts and theme on `ctx`, for drawing outside the app (`cargo xtask screenshots`).
+#[doc(hidden)]
+pub fn apply_style(ctx: &egui::Context) {
+    fonts::install(ctx);
+    theme::apply(ctx);
+}
+
 /// The window icon: the app mark (see [`app_icon_rgba`]).
 pub fn window_icon() -> egui::IconData {
     let size = 256;

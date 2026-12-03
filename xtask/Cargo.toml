@@ -5,12 +5,17 @@ edition.workspace = true
 license.workspace = true
 rust-version.workspace = true
 publish.workspace = true
-description = "Repository tasks: `cargo xtask icons`, `cargo xtask version`."
+description = "Repository tasks: `cargo xtask icons`, `installer-art`, `screenshots`, `version`."
 
 [lints]
 workspace = true
 
 [dependencies]
 sshrr-ui.workspace = true
+sshrr-core.workspace = true
+egui.workspace = true
+uuid.workspace = true
+# Renders the app for `cargo xtask screenshots`, as the UI tests do.
+egui_kittest = { version = "0.37", features = ["eframe", "wgpu", "snapshot"] }
 png = "0.18"
 anyhow.workspace = true

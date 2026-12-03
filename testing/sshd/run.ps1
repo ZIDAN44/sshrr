@@ -7,7 +7,7 @@ $name = "sshrr-test-sshd"
 docker rm -f $name 2>$null | Out-Null
 if ($Action -eq "stop") { exit 0 }
 docker build -q -t $name (Join-Path $root "testing\sshd") | Out-Null
-docker run -d --name $name -p 127.0.0.1:2222:22 $name | Out-Null
+docker run -d --name $name --hostname lab-server -p 127.0.0.1:2222:22 $name | Out-Null
 $keys = Join-Path $root "target\test-sshd"
 if (Test-Path $keys) { Remove-Item -Recurse -Force $keys }
 New-Item -ItemType Directory -Force (Join-Path $root "target") | Out-Null

@@ -6,11 +6,15 @@
 //! - `installer-art <banner.bmp> <dialog.bmp>`: draw the Windows installer's top banner (493 × 58)
 //!   and Welcome/Finish side panel (493 × 312) from the app mark, as 24-bit BMPs for WiX
 //!   (`packaging/windows/package.ps1`).
+//! - `screenshots`: render the README's screenshots and the social preview into `docs/images/`
+//!   from the real app with a made-up vault (`shots.rs`).
 //! - `version`: print the workspace version (`[workspace.package] version`).
 
 use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result, bail};
+
+mod shots;
 
 /// Sizes written as `assets/app-icon/png/sshrr-<size>.png`. 1024 is the macOS `icon_512x512@2x`.
 const PNG_SIZES: [u32; 9] = [16, 24, 32, 48, 64, 128, 256, 512, 1024];
@@ -25,11 +29,14 @@ fn main() -> Result<()> {
             (Some(banner), Some(dialog)) => installer_art(Path::new(banner), Path::new(dialog)),
             _ => bail!("usage: cargo xtask installer-art <banner.bmp> <dialog.bmp>"),
         },
+        Some("screenshots") => shots::screenshots(&root()),
         Some("version") => {
             println!("{}", env!("CARGO_PKG_VERSION"));
             Ok(())
         }
-        _ => bail!("usage: cargo xtask icons [--check] | cargo xtask installer-art <banner.bmp> <dialog.bmp> | cargo xtask version"),
+        _ => bail!(
+            "usage: cargo xtask icons [--check] | cargo xtask installer-art <banner.bmp> <dialog.bmp> | cargo xtask screenshots | cargo xtask version"
+        ),
     }
 }
 
