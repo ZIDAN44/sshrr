@@ -9,7 +9,7 @@
 //! 3. [`download`] fetches that file into [`sshrr_core::paths::updates_dir`], carrying on from
 //!    an interrupted download, and keeps it only if its SHA-256 is the one the release records
 //!    ([`sums::expected_sum`]): GitHub's own digest of the file, or the release's
-//!    `SHA256SUMS.txt`. Once sshrr is built with the project's public keys ([`sums::KEYS`]), only
+//!    `SHA256SUMS.txt`. With the project's public keys in [`sums::KEYS`], only
 //!    a `SHA256SUMS.txt` signed with one of them (minisign) for that very release counts.
 //! 4. [`install::helper`] starts a small detached script that waits for sshrr to exit, installs
 //!    the file the way this copy was installed, and optionally starts the new version.

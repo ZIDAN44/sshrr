@@ -47,15 +47,21 @@ The SHA-256 a download must have comes from GitHub's own record of the file (the
 `digest`). When GitHub has none, it comes from the release's `SHA256SUMS.txt`, which
 `.github/workflows/release.yml` writes.
 
-Once sshrr is built with the project's minisign public key in `sums::KEYS`, it also requires
+sshrr is built with the project's minisign public key in `sums::KEYS` (key ID
+`204A2FEE1A5585D9`), so it also requires
 `SHA256SUMS.txt.minisig`: a signature by that key whose trusted comment is `sshrr <tag>`. The
 file must be listed in those signed checksums. Then a release uploaded by someone who has
 access to the repository but not the key isn't installed. A signature from an older release
 can't be reused, because the trusted comment names the release it was made for.
 
+Copies built before the key was added (0.1.0) only hold downloads to GitHub's record. They
+require signatures from the first update that carries the key.
+
 ## Setting up the release key
 
-This is a one-time step for the maintainer. It needs [minisign](https://jedisct1.github.io/minisign/).
+The key `204A2FEE1A5585D9` was made this way on 2026-12-03. These steps are for making a
+replacement. They need [minisign](https://jedisct1.github.io/minisign/) (`winget install
+jedisct1.minisign` on Windows).
 
 ```sh
 minisign -G -W -p sshrr-release.pub -s sshrr-release.key   # -W: no password; GitHub's secret store protects it

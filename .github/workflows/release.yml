@@ -339,7 +339,7 @@ jobs:
           { echo '```'; cat SHA256SUMS.txt; echo '```'; } >>"$GITHUB_STEP_SUMMARY"
       # The updater installs a file only if its SHA-256 is the one the release records. Signed
       # with the project's minisign key (docs/updates.md), SHA256SUMS.txt also proves the
-      # release is ours; once sshrr is built with the public key (sums::KEYS), it requires that.
+      # release is ours; sshrr is built with the public key (sums::KEYS) and requires that.
       - name: Sign the checksums
         env:
           MINISIGN_KEY: ${{ secrets.SSHRR_MINISIGN_KEY }}

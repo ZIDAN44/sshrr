@@ -116,6 +116,6 @@ nix build                                  # the flake
 ./packaging/windows/package.ps1            # .msi and portable .zip (-Arch arm64 for ARM64; needs WiX 5, see the script)
 ```
 
-Pushing a tag `v<version>` that matches `Cargo.toml` runs `.github/workflows/release.yml`, which builds every package, writes `SHA256SUMS.txt` (signed once the release key is set up, see [docs/updates.md](docs/updates.md)) and attaches them to a draft release. Copies of sshrr see the release once a maintainer publishes it.
+Pushing a tag `v<version>` that matches `Cargo.toml` runs `.github/workflows/release.yml`, which builds every package, writes `SHA256SUMS.txt` (signed with the project's release key, see [docs/updates.md](docs/updates.md)) and attaches them to a draft release. Copies of sshrr see the release once a maintainer publishes it.
 
 The UI tests save a screenshot of each step to `target/ui-shots/`. `testing/wsl/sshd.sh` starts a similar throwaway server inside WSL on 127.0.0.1:2223 (see the script for usage).

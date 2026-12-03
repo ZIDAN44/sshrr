@@ -1,13 +1,14 @@
 //! Which SHA-256 a downloaded file must have, and checking a release's signed checksums.
 //!
 //! Every release carries `SHA256SUMS.txt` (written by `.github/workflows/release.yml`), and
-//! GitHub records each file's SHA-256 itself. While [`KEYS`] is empty, the file is held to
-//! GitHub's record, or to its line in `SHA256SUMS.txt`: that guards against a damaged or
-//! swapped download, with GitHub's HTTPS as the root of trust. Once a key is listed, a release
+//! GitHub records each file's SHA-256 itself. With no [`KEYS`] (as built before the project's
+//! key existed), the file is held to GitHub's record, or to its line in `SHA256SUMS.txt`: that
+//! guards against a damaged or swapped download, with GitHub's HTTPS as the root of trust. With a
+//! key listed (as now), a release
 //! must also carry `SHA256SUMS.txt.minisig`, a minisign signature by that key whose trusted
 //! comment is `sshrr <tag>` (so a signature of another release can't be passed off), and the
 //! file must have its line in that signed list: a release someone uploads without the key isn't
-//! installed. See `docs/updates.md` for making the key.
+//! installed. See `docs/updates.md` for the key.
 
 use std::io::Read;
 use std::path::Path;
@@ -16,8 +17,12 @@ use crate::http::Http;
 use crate::{Asset, Error, Offer, Result};
 
 /// The minisign public keys (base64, the second line of a `.pub` file) sshrr's release
-/// checksums are signed with. Empty until the project's key is made: see `docs/updates.md`.
-pub const KEYS: &[&str] = &[];
+/// checksums are signed with. To replace a key, list the new one beside it for a release first:
+/// see `docs/updates.md`.
+pub const KEYS: &[&str] = &[
+    // Key ID 204A2FEE1A5585D9, made 2026-12-03; its secret half is the SSHRR_MINISIGN_KEY secret.
+    "RWTZhVUa7i9KILc6TA08QcsNen4XnqTgFlf2bYLVSsPyC1ytGgkGi/wA",
+];
 
 /// The checksums file every release carries, and its signature.
 pub const SUMS: &str = "SHA256SUMS.txt";
@@ -160,6 +165,14 @@ mod tests {
 
     fn sign(kp: &minisign::KeyPair, data: &[u8], comment: &str) -> String {
         minisign::sign(Some(&kp.pk), &kp.sk, data, Some(comment), None).unwrap().into_string()
+    }
+
+    /// A key that doesn't parse would make every copy refuse every release.
+    #[test]
+    fn the_release_keys_are_minisign_public_keys() {
+        for key in KEYS {
+            assert!(minisign_verify::PublicKey::from_base64(key).is_ok(), "{key} isn't a minisign public key");
+        }
     }
 
     /// Only checksums signed with a listed key, for this very release, are taken.
