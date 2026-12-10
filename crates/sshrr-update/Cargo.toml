@@ -40,4 +40,4 @@ path = "tests/it/main.rs"
 [target.'cfg(windows)'.dependencies]
 # Reads the folder the MSI recorded (`HKCU\Software\sshrr`), to tell an installed copy from
 # others (Microsoft's windows-rs, MIT or Apache-2.0).
-windows-registry = "0.6"
+windows-registry = "0.101"

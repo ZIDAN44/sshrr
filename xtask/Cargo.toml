@@ -16,6 +16,6 @@ sshrr-core.workspace = true
 egui.workspace = true
 uuid.workspace = true
 # Renders the app for `cargo xtask screenshots`, as the UI tests do.
-egui_kittest = { version = "0.37", features = ["eframe", "wgpu", "snapshot"] }
+egui_kittest = { version = "0.38", features = ["eframe", "wgpu", "snapshot"] }
 png = "0.18"
 anyhow.workspace = true
